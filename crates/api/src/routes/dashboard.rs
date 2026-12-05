@@ -1,0 +1,166 @@
+//! Dashboard summary (SCR-03).
+
+use axum::extract::{Query, State};
+use chrono::{Datelike, Duration as ChronoDuration, NaiveDate};
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
+use utoipa_axum::{router::OpenApiRouter, routes};
+
+use super::{
+    education::TipDto,
+    lokamakan::validate_location,
+    recommendations::{run_search, RecItem, SearchParams},
+    tracker::TotalsDto,
+};
+use crate::{
+    auth::AuthUser,
+    ctx,
+    dto::r1,
+    response::{ok, ApiResponse, ApiResult},
+    state::AppState,
+};
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new().routes(routes!(summary))
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct SummaryQuery {
+    /// Optional location; when both are given the top recommendation is included.
+    pub lat: Option<f64>,
+    pub lng: Option<f64>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MacroTotals {
+    pub calories: i64,
+    pub protein_g: f32,
+    pub carbs_g: f32,
+    pub fat_g: f32,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BudgetDto {
+    pub daily_budget_idr: i64,
+    pub spent_today_idr: i64,
+    pub remaining_today_idr: i64,
+    pub weekly_budget_idr: i64,
+    pub spent_week_idr: i64,
+    pub remaining_week_idr: i64,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SummaryData {
+    pub date: NaiveDate,
+    pub name: Option<String>,
+    pub targets: MacroTotals,
+    pub consumed: TotalsDto,
+    /// Target minus consumed (negative = over target).
+    pub remaining: MacroTotals,
+    pub budget: BudgetDto,
+    /// Best pick for the remaining daily budget (needs `lat` & `lng`).
+    pub top_recommendation: Option<RecItem>,
+    pub tip: Option<TipDto>,
+}
+
+/// Today's consumption vs targets, remaining budget, one recommendation and one tip.
+#[utoipa::path(
+    get, path = "/dashboard/summary", tag = "dashboard", security(("bearer" = [])),
+    params(SummaryQuery),
+    responses(
+        (status = 200, description = "Summary", body = ApiResponse<SummaryData>),
+        (status = 409, description = "PROFILE_REQUIRED", body = crate::error::ErrorBody),
+    )
+)]
+async fn summary(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(q): Query<SummaryQuery>,
+) -> ApiResult<SummaryData> {
+    let uctx = ctx::load_user_ctx(&state, user.id).await?;
+    let p = &uctx.profile;
+    let today = uctx.local_today();
+    let week_start =
+        today - ChronoDuration::days(i64::from(today.weekday().num_days_from_monday()));
+    let days = db::tracker::daily_totals(
+        &state.db,
+        user.id,
+        week_start,
+        week_start + ChronoDuration::days(6),
+    )
+    .await?;
+    let t = days
+        .iter()
+        .find(|d| d.local_date == Some(today))
+        .cloned()
+        .unwrap_or_default();
+    let spent_week: i64 = days.iter().map(|d| d.spent_idr).sum();
+    let weekly_budget = p.daily_budget_idr * 7;
+    let remaining_today = p.daily_budget_idr - t.spent_idr;
+
+    let top_recommendation = match (q.lat, q.lng) {
+        (Some(lat), Some(lng)) if remaining_today > 0 => {
+            validate_location(lat, lng)?;
+            run_search(
+                &state,
+                &uctx,
+                &SearchParams {
+                    budget_idr: remaining_today,
+                    lat,
+                    lng,
+                    slot: None,
+                    radius_m: state.config.nearby_default_radius_m,
+                    limit: 1,
+                    persist: false,
+                },
+            )
+            .await?
+            .items
+            .into_iter()
+            .next()
+        }
+        _ => None,
+    };
+    let tip = db::education::list_tips(
+        &state.db,
+        user.id,
+        &uctx.medical.conditions,
+        p.goal.as_str(),
+        None,
+        1,
+        0,
+    )
+    .await?
+    .into_iter()
+    .next()
+    .map(TipDto::from);
+    let user_row = db::users::find_by_id(&state.db, user.id).await?;
+
+    ok(SummaryData {
+        date: today,
+        name: user_row.and_then(|u| u.display_name),
+        targets: MacroTotals {
+            calories: i64::from(p.target_kcal),
+            protein_g: p.target_protein_g as f32,
+            carbs_g: p.target_carbs_g as f32,
+            fat_g: p.target_fat_g as f32,
+        },
+        consumed: (&t).into(),
+        remaining: MacroTotals {
+            calories: i64::from(p.target_kcal) - t.calories,
+            protein_g: r1(p.target_protein_g as f32 - t.protein_g as f32),
+            carbs_g: r1(p.target_carbs_g as f32 - t.carbs_g as f32),
+            fat_g: r1(p.target_fat_g as f32 - t.fat_g as f32),
+        },
+        budget: BudgetDto {
+            daily_budget_idr: p.daily_budget_idr,
+            spent_today_idr: t.spent_idr,
+            remaining_today_idr: remaining_today,
+            weekly_budget_idr: weekly_budget,
+            spent_week_idr: spent_week,
+            remaining_week_idr: weekly_budget - spent_week,
+        },
+        top_recommendation,
+        tip,
+    })
+}

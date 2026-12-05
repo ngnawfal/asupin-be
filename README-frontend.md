@@ -6,7 +6,7 @@
 | Lokal | `http://localhost:8080/api/v1` (port ikut `APP_PORT`) |
 | Emulator Android | `http://10.0.2.2:8080/api/v1` |
 | LAN | `http://<IP-laptop>:8080/api/v1` |
-| Dev / Demo | isi saat deploy |
+| **Dev / Demo (live)** | `https://asupinbe.nawf.dev/api/v1` |
 
 Simpan base URL di env frontend (jangan hardcode).
 

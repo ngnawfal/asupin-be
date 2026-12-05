@@ -1,0 +1,308 @@
+//! Mode Tanggal Tua: budget-constrained multi-day meal plan (plan §9).
+
+use std::time::Duration;
+
+use axum::extract::State;
+use chrono::{DateTime, Utc};
+use domain::{
+    medical,
+    recommend::MAX_RADIUS_M,
+    survival::{self, MealSlot, OptionKind, SurvivalError, SurvivalInput, SurvivalOption},
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+use uuid::Uuid;
+use validator::Validate;
+
+use super::lokamakan::validate_location;
+use crate::{
+    auth::AuthUser,
+    ctx,
+    dto::{NutritionDto, DISCLAIMER},
+    error::AppError,
+    guard::MenuTags,
+    response::{ok, ApiResponse, ApiResult},
+    state::AppState,
+    validation::ValidatedJson,
+};
+
+const SOLVE_TIMEOUT: Duration = Duration::from_secs(3);
+const DEFAULT_RADIUS_M: u32 = 2_000;
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(create_plan))
+        .routes(routes!(latest_plan))
+}
+
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct SurvivalRequest {
+    /// Money left to live on (Rupiah).
+    #[schema(example = 60000)]
+    pub remaining_budget_idr: i64,
+    /// 1–14.
+    #[schema(example = 3)]
+    pub days_count: u32,
+    /// Enables rice-cooker recipes.
+    #[serde(default)]
+    pub has_rice_cooker: bool,
+    #[schema(example = -6.9825)]
+    pub lat: f64,
+    #[schema(example = 110.4093)]
+    pub lng: f64,
+    /// Search radius for warung menus; default 2000, max 5000.
+    pub radius_m: Option<u32>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PlannedMealDto {
+    #[schema(example = "Siang")]
+    pub slot: String,
+    /// `menu` (warung) | `recipe` (masak kos)
+    pub kind: String,
+    /// Menu or recipe id.
+    pub id: String,
+    pub title: String,
+    pub price_idr: i64,
+    pub nutrition: NutritionDto,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct PlannedDayDto {
+    pub day: u32,
+    pub meals: Vec<PlannedMealDto>,
+    pub total_cost_idr: i64,
+    pub total_calories: i32,
+    pub total_protein_g: f32,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct SurvivalPlanData {
+    pub plan_id: Uuid,
+    pub created_at: DateTime<Utc>,
+    pub remaining_budget_idr: i64,
+    pub days: Vec<PlannedDayDto>,
+    pub total_cost_idr: i64,
+    pub budget_left_idr: i64,
+    /// Mean daily nutrition score, 0–100.
+    pub min_nutrition_score: f32,
+    /// `true` when the calorie floor had to be lowered to fit the budget.
+    pub relaxed: bool,
+    pub notes: Vec<String>,
+    pub disclaimer: String,
+}
+
+fn slot_str(s: MealSlot) -> &'static str {
+    domain::recommend::slot_label(s)
+}
+
+fn parse_slots(v: &[String]) -> Vec<MealSlot> {
+    v.iter()
+        .filter_map(|s| domain::recommend::parse_slot(s))
+        .collect()
+}
+
+/// Build a plan from nearby menus and home recipes that pass Medical Guard.
+#[utoipa::path(
+    post, path = "/planner/survival-mode", tag = "planner", security(("bearer" = [])),
+    request_body = SurvivalRequest,
+    responses(
+        (status = 200, description = "Plan", body = ApiResponse<SurvivalPlanData>),
+        (status = 422, description = "Validation error or INFEASIBLE_PLAN (details.min_budget_needed_idr)", body = crate::error::ErrorBody),
+    )
+)]
+async fn create_plan(
+    State(state): State<AppState>,
+    user: AuthUser,
+    ValidatedJson(req): ValidatedJson<SurvivalRequest>,
+) -> ApiResult<SurvivalPlanData> {
+    let mut errs: Vec<(&str, String)> = Vec::new();
+    if !(1_000..=5_000_000).contains(&req.remaining_budget_idr) {
+        errs.push(("remaining_budget_idr", "harus 1.000–5.000.000".into()));
+    }
+    if !(1..=14).contains(&req.days_count) {
+        errs.push(("days_count", "harus 1–14".into()));
+    }
+    let radius = req.radius_m.unwrap_or(DEFAULT_RADIUS_M);
+    if !(100..=MAX_RADIUS_M).contains(&radius) {
+        errs.push(("radius_m", "harus 100–5000".into()));
+    }
+    if let Err(AppError::Validation(f)) = validate_location(req.lat, req.lng) {
+        errs.extend(
+            f.into_iter()
+                .map(|(k, v)| (if k == "lat" { "lat" } else { "lng" }, v)),
+        );
+    }
+    if let Some(e) = AppError::fields(errs) {
+        return Err(e);
+    }
+    let uctx = ctx::load_user_ctx(&state, user.id).await?;
+    let rules = state.rules();
+
+    // Options: nearby menus + home recipes, both filtered by Medical Guard.
+    let cands = db::lokamakan::menu_candidates(
+        &state.db,
+        req.lat,
+        req.lng,
+        radius,
+        Some(req.remaining_budget_idr),
+        None,
+        300,
+    )
+    .await?;
+    let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
+    let tags = MenuTags::load(&state, &ids).await?;
+    let mut options: Vec<SurvivalOption> = cands
+        .into_iter()
+        .filter(|c| !tags.assess(&rules, &uctx.medical, c.menu_id).is_excluded())
+        .map(|c| SurvivalOption {
+            id: c.menu_id.to_string(),
+            kind: OptionKind::Menu,
+            title: format!("{} — {}", c.menu_name, c.vendor_name),
+            price_idr: c.price_idr,
+            calories: c.calories,
+            protein_g: c.protein_g,
+            carbs_g: c.carbs_g,
+            fat_g: c.fat_g,
+            slots: vec![MealSlot::Pagi, MealSlot::Siang, MealSlot::Malam],
+        })
+        .collect();
+    let recipes = db::recs::recipes(
+        &state.db,
+        Some(req.remaining_budget_idr),
+        req.has_rice_cooker,
+    )
+    .await?;
+    for r in recipes {
+        let tagset = r.tags.iter().cloned().collect();
+        if !medical::evaluate(&rules, &uctx.medical, &tagset).safe {
+            continue;
+        }
+        let mut slots = parse_slots(&r.suitable_slots);
+        if slots.is_empty() {
+            slots = vec![MealSlot::Pagi, MealSlot::Siang, MealSlot::Malam];
+        }
+        options.push(SurvivalOption {
+            id: r.id.to_string(),
+            kind: OptionKind::Recipe,
+            title: r.title,
+            price_idr: r.cost_idr,
+            calories: r.calories,
+            protein_g: r.protein_g,
+            carbs_g: r.carbs_g,
+            fat_g: r.fat_g,
+            slots,
+        });
+    }
+
+    let input = SurvivalInput {
+        remaining_budget_idr: req.remaining_budget_idr,
+        days: req.days_count,
+        bmr_kcal: f64::from(uctx.profile.bmr_kcal),
+        tdee_kcal: f64::from(uctx.profile.tdee_kcal),
+        weight_kg: f64::from(uctx.profile.weight_kg),
+        options,
+    };
+    let solved = tokio::time::timeout(
+        SOLVE_TIMEOUT,
+        tokio::task::spawn_blocking(move || survival::solve(&input)),
+    )
+    .await
+    .map_err(|_| {
+        AppError::Unavailable("Perhitungan rencana terlalu lama, coba kurangi jumlah hari".into())
+    })?
+    .map_err(|e| AppError::Internal(e.into()))?;
+
+    let plan = match solved {
+        Ok(p) => p,
+        Err(SurvivalError::Infeasible {
+            min_budget_needed_idr,
+        }) => {
+            return Err(AppError::Infeasible {
+                message: match min_budget_needed_idr {
+                    Some(m) => format!(
+                        "Budget tidak cukup untuk {} hari. Perkiraan minimal {}.",
+                        req.days_count,
+                        domain::money::format_idr(m)
+                    ),
+                    None => "Tidak ada menu yang cocok di sekitar untuk menyusun rencana.".into(),
+                },
+                details: json!({ "min_budget_needed_idr": min_budget_needed_idr }),
+            });
+        }
+        Err(SurvivalError::InvalidInput(m)) => return Err(AppError::ValidationMessage(m)),
+    };
+
+    let data = SurvivalPlanData {
+        plan_id: db::new_id(),
+        created_at: Utc::now(),
+        remaining_budget_idr: req.remaining_budget_idr,
+        total_cost_idr: plan.total_cost_idr,
+        budget_left_idr: req.remaining_budget_idr - plan.total_cost_idr,
+        min_nutrition_score: (plan.min_nutrition_score * 10.0).round() / 10.0,
+        relaxed: plan.relaxed,
+        notes: plan.notes,
+        disclaimer: DISCLAIMER.to_string(),
+        days: plan
+            .days
+            .into_iter()
+            .map(|d| PlannedDayDto {
+                day: d.day,
+                total_cost_idr: d.total_cost_idr,
+                total_calories: d.total_calories,
+                total_protein_g: (d.total_protein_g * 10.0).round() / 10.0,
+                meals: d
+                    .meals
+                    .into_iter()
+                    .map(|m| PlannedMealDto {
+                        slot: slot_str(m.slot).to_string(),
+                        kind: match m.option.kind {
+                            OptionKind::Menu => "menu",
+                            OptionKind::Recipe => "recipe",
+                        }
+                        .to_string(),
+                        id: m.option.id,
+                        title: m.option.title,
+                        price_idr: m.option.price_idr,
+                        nutrition: NutritionDto::new(
+                            m.option.calories,
+                            m.option.protein_g,
+                            m.option.carbs_g,
+                            m.option.fat_g,
+                        ),
+                    })
+                    .collect(),
+            })
+            .collect(),
+    };
+    db::planner::insert_plan(
+        &state.db,
+        data.plan_id,
+        user.id,
+        req.remaining_budget_idr,
+        req.days_count as i32,
+        req.has_rice_cooker,
+        &serde_json::to_value(&data).map_err(|e| AppError::Internal(e.into()))?,
+    )
+    .await?;
+    ok(data)
+}
+
+/// The most recent plan.
+#[utoipa::path(
+    get, path = "/planner/survival-mode/latest", tag = "planner", security(("bearer" = [])),
+    responses(
+        (status = 200, description = "Latest plan", body = ApiResponse<SurvivalPlanData>),
+        (status = 404, description = "No plan yet", body = crate::error::ErrorBody),
+    )
+)]
+async fn latest_plan(State(state): State<AppState>, user: AuthUser) -> ApiResult<SurvivalPlanData> {
+    let (_, value, _) = db::planner::latest_plan(&state.db, user.id)
+        .await?
+        .ok_or(AppError::NotFound("Rencana"))?;
+    let data: SurvivalPlanData =
+        serde_json::from_value(value).map_err(|e| AppError::Internal(e.into()))?;
+    ok(data)
+}

@@ -112,10 +112,15 @@ def trunc(v, keep=2):
     return v
 
 
+_SCALAR = r'(?:"(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*|true|false|null)'
+_SCALAR_ARRAY = re.compile(r"\[\n\s+(" + _SCALAR + r"(?:,\n\s+" + _SCALAR + r")*)\n\s*\]")
+
+
 def pretty(v):
     text = json.dumps(redact(trunc(v)), indent=2, ensure_ascii=False)
-    # keep arrays of plain numbers on one line, e.g. "bbox": [40.0, 60.0, 340.0, 330.0]
-    return re.sub(r"\[\s*((?:-?\d+(?:\.\d+)?,?\s*)+)\]", lambda m: "[" + " ".join(m.group(1).split()) + "]", text)
+    # short arrays of plain values (tags, rule keys, bbox) on one line
+    text = _SCALAR_ARRAY.sub(lambda m: "[" + ", ".join(re.split(r",\n\s+", m.group(1))) + "]" if len(m.group(0)) < 200 else m.group(0), text)
+    return text
 
 
 # ---- schema → field tables ----------------------------------------------------------------
@@ -198,7 +203,7 @@ def table(headers, rows):
 
 def group(title, blurb=""):
     md.append(f"## {title}\n")
-    toc.append(f"- [{title}](#{title.lower().replace(' ', '-').replace('/', '').replace('·', '').replace('&', '').replace('--', '-')})")
+    toc.append(f"- [{title}](#{title.lower().replace(' ', '-').replace('/', '').replace('·', '').replace('&', '')})")
     if blurb:
         md.append(blurb + "\n")
 

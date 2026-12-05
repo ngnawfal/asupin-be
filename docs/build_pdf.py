@@ -2,7 +2,9 @@
 
     python docs/build_pdf.py
 """
+import html
 import os
+import re
 import sys
 from datetime import date
 
@@ -12,10 +14,11 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     BaseDocTemplate, Flowable, Frame, KeepTogether, PageBreak, PageTemplate,
-    Paragraph, Spacer, Table, TableStyle,
+    Paragraph, Preformatted, Spacer, Table, TableStyle,
 )
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Asupin-Backend.pdf")
@@ -262,6 +265,182 @@ class Cover(Flowable):
         c.drawString(10 * mm, h - 69 * mm, f"Per {date.today().strftime('%d %B %Y')}".replace("December", "Desember"))
 
 
+# ---- Lampiran A: request/response reference, parsed from docs/API.md -------------------------
+API_MD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "API.md")
+METHOD_COLORS = {"GET": ACCENT, "POST": colors.HexColor("#2b5fb3"), "PUT": WARN, "PATCH": WARN, "DELETE": colors.HexColor("#b3261e")}
+code_style = ParagraphStyle("apicode", fontName="Mono", fontSize=6.9, leading=8.9, textColor=INK)
+label_style = ParagraphStyle("apilabel", parent=body, fontName="Body-Bold", fontSize=8.4, leading=11, spaceBefore=5, spaceAfter=2)
+desc_style = ParagraphStyle("apidesc", parent=body, fontSize=9, leading=12.6, spaceAfter=3)
+
+
+def inline(t):
+    t = html.escape(t.replace("\\|", "|"), quote=False)
+    t = re.sub(r"`([^`]+)`", r"<font face='Mono'>\1</font>", t)
+    t = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", t)
+    return t
+
+
+_SCALAR = r'(?:"(?:[^"\\]|\\.)*"|-?\d[\d.eE+-]*|true|false|null)'
+_SCALAR_ARRAY = re.compile(r"\[\n\s+(" + _SCALAR + r"(?:,\n\s+" + _SCALAR + r")*)\n\s*\]")
+
+
+def compact_json(text, limit=96):
+    """Put short arrays of plain values on one line (["a", "b"]) to save vertical space."""
+    def one(m):
+        items = re.split(r",\n\s+", m.group(1))
+        joined = "[" + ", ".join(items) + "]"
+        return joined if len(joined) <= limit else m.group(0)
+    return _SCALAR_ARRAY.sub(one, text)
+
+
+def wrap_code(text, size=6.9, width=CONTENT_W - 18):
+    cw = stringWidth("M", "Mono", size)
+    per = max(int(width / cw), 20)
+    out = []
+    for line in text.split("\n"):
+        if len(line) <= per:
+            out.append(line)
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        first, rest = line[:per], line[per:]
+        out.append(first)
+        step = per - indent - 2
+        while rest:
+            out.append(" " * (indent + 2) + rest[:step])
+            rest = rest[step:]
+    return out
+
+
+def code_blocks(text, bg=SOFT):
+    lines = wrap_code(text)
+    blocks = []
+    for i in range(0, len(lines), 24):
+        chunk = "\n".join(lines[i:i + 24])
+        t = Table([[Preformatted(chunk, code_style)]], colWidths=[CONTENT_W])
+        t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), bg), ("LEFTPADDING", (0, 0), (-1, -1), 8), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                               ("TOPPADDING", (0, 0), (-1, -1), 4 if i == 0 else 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 4 if i + 24 >= len(lines) else 0)]))
+        blocks.append(t)
+    return blocks
+
+
+def endpoint_header(method, path):
+    chip = Paragraph(f"<font color='white'><b>{method}</b></font>", ParagraphStyle("chip", parent=cell_b, alignment=1, fontSize=8))
+    pth = Paragraph(f"<b>{html.escape(path)}</b>", ParagraphStyle("pth", parent=mono_cell, fontSize=9, leading=12))
+    t = Table([[chip, pth]], colWidths=[17 * mm, CONTENT_W - 17 * mm])
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (0, 0), METHOD_COLORS.get(method, ACCENT)), ("BACKGROUND", (1, 0), (1, 0), ACCENT_LIGHT),
+                           ("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("TOPPADDING", (0, 0), (-1, -1), 4), ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+                           ("LEFTPADDING", (1, 0), (1, 0), 8)]))
+    return t
+
+
+def md_table(rows):
+    header, body_rows = rows[0], rows[1:]
+    n = len(header)
+    if n == 5:
+        widths = [27 * mm, 13 * mm, 33 * mm, 13 * mm, CONTENT_W - 86 * mm]
+    elif n == 4:
+        widths = [38 * mm, 36 * mm, 13 * mm, CONTENT_W - 87 * mm]
+    else:
+        widths = [CONTENT_W / n] * n
+    data = [[inline(c) for c in header]] + [[inline(c) for c in r] for r in body_rows]
+    return table(data, widths)
+
+
+def split_row(line):
+    cells = re.split(r"(?<!\\)\|", line.strip().strip("|"))
+    return [c.strip() for c in cells]
+
+
+def api_appendix():
+    if not os.path.exists(API_MD):
+        print("warning: docs/API.md not found, skipping Lampiran A")
+        return []
+    src = open(API_MD, encoding="utf-8").read().split("\n")
+    i = next(k for k, l in enumerate(src) if l.startswith("## Auth"))
+    out = []
+    out.append(PageBreak())
+    out += section("Lampiran A", "Request dan response tiap endpoint")
+    out.append(P("Tabel field diambil dari <font face='Mono'>docs/openapi.json</font>; contoh request dan response adalah <b>hasil panggilan nyata</b> ke API "
+                 "dengan data seed demo (dibuat otomatis oleh <font face='Mono'>docs/gen_api_md.py</font>). Token dipersingkat dan daftar panjang dipotong menjadi dua item. "
+                 "Teks <font face='Mono'>reason</font> dan balasan chat berasal dari LLM dan bisa berbeda tiap panggilan.", small))
+    pending = []
+
+    def flush():
+        out.extend(pending)
+        pending.clear()
+
+    first_group = True
+    while i < len(src):
+        line = src[i]
+        if line.startswith("## "):
+            flush()
+            if not first_group:
+                out.append(Spacer(1, 4))
+            first_group = False
+            out.append(P(inline(line[3:]).upper(), h1_kicker))
+            out.append(P(inline(line[3:]), h1))
+            out.append(_rule())
+            out.append(Spacer(1, 3))
+        elif line.startswith("### "):
+            flush()
+            m = re.match(r"### `(\w+) (.+)`", line)
+            out.append(Spacer(1, 7))
+            out.append(KeepTogether([endpoint_header(m.group(1), m.group(2)), Spacer(1, 4)]))
+        elif line.startswith("```"):
+            lang = line[3:].strip()
+            j = i + 1
+            buf = []
+            while not src[j].startswith("```"):
+                buf.append(src[j])
+                j += 1
+            text = compact_json("\n".join(buf)) if lang == "json" else "\n".join(buf)
+            blocks = code_blocks(text, ACCENT_LIGHT if lang == "http" else SOFT)
+            out.append(KeepTogether(pending + blocks[:1]))
+            pending.clear()
+            out += blocks[1:]
+            out.append(Spacer(1, 3))
+            i = j
+        elif line.startswith("|"):
+            flush()
+            j = i
+            rows = []
+            while j < len(src) and src[j].startswith("|"):
+                if not re.match(r"^\|[-| ]+\|$", src[j]):
+                    rows.append(split_row(src[j]))
+                j += 1
+            out.append(md_table(rows))
+            out.append(Spacer(1, 4))
+            i = j - 1
+        elif line.startswith("> "):
+            flush()
+            out.append(Callout(inline(line[2:]), "info"))
+        elif line.startswith("- **Auth:**"):
+            out.append(P(inline(line[2:]), small))
+        elif line.startswith("**Contoh**"):
+            pending.append(P("Contoh (panggilan nyata)", label_style))
+        elif re.match(r"^Response `(\d+)`", line):
+            code = int(re.match(r"^Response `(\d+)`", line).group(1))
+            col = "#1f7a5c" if code < 300 else "#9a5b00"
+            lab = Paragraph(f"Response <font color='{col}'><b>{code}</b></font>", label_style)
+            if src[i + 1].strip() == "" and src[i + 2].startswith("_(tanpa body)_"):
+                out.append(KeepTogether(pending + [lab, P("(tanpa body)", small)]))
+                pending.clear()
+                i += 2
+            else:
+                pending.append(lab)
+        elif line.startswith("Request body"):
+            pending.append(P("Request body", label_style))
+        elif line.startswith("**") and line.endswith("**") and len(line) > 4:
+            pending.append(Paragraph(inline(line), ParagraphStyle("case", parent=label_style, textColor=ACCENT, spaceBefore=7)))
+        elif line.strip() and not line.startswith("#") and not line.startswith("_("):
+            flush()
+            out.append(Paragraph(inline(line), desc_style))
+        i += 1
+    flush()
+    return out
+
+
+
 def build():
     doc = BaseDocTemplate(OUT, pagesize=A4, leftMargin=M, rightMargin=M, topMargin=20 * mm, bottomMargin=18 * mm,
                           title="Asupin Backend — Dokumentasi fitur dan arsitektur", author="Tim Asupin",
@@ -277,7 +456,7 @@ def build():
         ["Base URL (dev)", "https://asupinbe.nawf.dev/api/v1"],
         ["Kontrak API", "docs/openapi.json (OpenAPI 3.1, 31 path, 35 operasi); Swagger UI di /docs (Basic Auth)"],
         ["Stack", "Rust · Axum 0.8 · SQLx · PostgreSQL 16 + PostGIS · utoipa · good_lp (ILP) · LLM API opsional"],
-        ["Isi dokumen", "Alur utama, fitur, Medical Guard, mesin rekomendasi, Mode Tanggal Tua, AI, arsitektur, endpoint, keamanan, deploy, status pengujian, batasan"],
+        ["Isi dokumen", "Alur utama, fitur, Medical Guard, mesin rekomendasi, Mode Tanggal Tua, AI, arsitektur, endpoint, keamanan, deploy, status pengujian, batasan, dan Lampiran A: request/response tiap endpoint"],
     ], [34 * mm, CONTENT_W - 34 * mm], header=False))
     s.append(PageBreak())
 
@@ -477,7 +656,7 @@ def build():
     # ---------------- 9. endpoint ----------------
     s += section("09 · Referensi API", "Daftar endpoint (prefix /api/v1)")
     s.append(P("Konvensi: sukses <font face='Mono'>{status:\"success\", data}</font>; error <font face='Mono'>{status:\"error\", error:{code, message, fields?, details?}}</font>. "
-               "JSON snake_case, uang integer Rupiah (<font face='Mono'>*_idr</font>), ID berupa UUID. Kolom Auth <b>Ya</b> = wajib header <font face='Mono'>Authorization: Bearer</font>."))
+               "JSON snake_case, uang integer Rupiah (<font face='Mono'>*_idr</font>), ID berupa UUID. Kolom Auth <b>Ya</b> = wajib header <font face='Mono'>Authorization: Bearer</font>. Contoh request dan response lengkap ada di <b>Lampiran A</b>."))
     ep = [
         ("POST", "/auth/register", "", "Daftar satu langkah"), ("POST", "/auth/login", "", "Login email + password"),
         ("POST", "/auth/google", "", "Login Google ID token"), ("POST", "/auth/refresh", "", "Rotasi refresh token"), ("POST", "/auth/logout", "", "Cabut refresh token"),
@@ -571,6 +750,7 @@ def build():
         "<b>Model scan.</b> Perlu dataset lauk warteg berlabel dan pelatihan YOLO di luar backend sebelum fitur scan bisa diaktifkan.",
         "<b>Admin data warung.</b> Belum ada modul admin atau crowdsourcing untuk mengisi dan memverifikasi harga warung.",
     ])
+    s += api_appendix()
     doc.build(s)
     print("wrote", OUT)
 

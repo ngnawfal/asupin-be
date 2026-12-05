@@ -22,7 +22,7 @@ Base URL: `https://asupinbe.nawf.dev/api/v1` (dev). Kontrak lengkap: `docs/opena
 - [LokaMakan](#lokamakan)
 - [Rekomendasi](#rekomendasi)
 - [Tracker](#tracker)
-- [Planner · Mode Tanggal Tua](#planner-mode-tanggal-tua)
+- [Planner · Mode Tanggal Tua](#planner--mode-tanggal-tua)
 - [AI](#ai)
 - [Edukasi](#edukasi)
 - [Laporan](#laporan)

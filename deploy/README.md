@@ -39,5 +39,5 @@ Upload the new `api` binary, `sudo install -o asupin -g asupin -m 755 api /opt/a
 Migrations run on start (`RUN_MIGRATIONS=true`).
 
 ## Notes
-- Docs (`/docs`, `/openapi.json`) are off in production; the contract is `docs/openapi.json`.
+- This host runs `APP_ENV=dev`: Swagger UI (`/docs`) and `/openapi.json` are on, behind HTTP Basic Auth (`DOCS_BASIC_USER` / `DOCS_BASIC_PASSWORD` in `/etc/asupin/asupin.env`). With `APP_ENV=production` the server refuses to start while `ENABLE_DOCS=true`. The contract is also committed as `docs/openapi.json`.
 - The demo account (`demo@asupin.id`) exists on this deployment for frontend testing; delete it before real users arrive.

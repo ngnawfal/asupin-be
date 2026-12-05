@@ -11,7 +11,7 @@
 Simpan base URL di env frontend (jangan hardcode).
 
 ## Kontrak
-- Spesifikasi: `docs/openapi.json` (juga `GET /docs` + `GET /openapi.json` bila `ENABLE_DOCS=true`; dev memakai Basic Auth, produksi nonaktif).
+- Spesifikasi: `docs/openapi.json` di repo. Di server dev juga ada Swagger UI `https://asupinbe.nawf.dev/docs` dan `/openapi.json` (Basic Auth, username `asupin-docs`, password diminta ke tim BE). Produksi nonaktif.
 - JSON `snake_case`. Uang = integer Rupiah (`*_idr`). Tanggal `YYYY-MM-DD`. Waktu RFC 3339.
 - ID memakai **UUID mentah** (tanpa prefix).
 - Sukses: `{ "status": "success", "data": ... }`

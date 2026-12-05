@@ -9,6 +9,7 @@ Ditulis dengan Rust (Axum, SQLx, PostgreSQL + PostGIS).
 | Base URL (dev) | `https://asupinbe.nawf.dev/api/v1` |
 | Swagger UI (dev) | `https://asupinbe.nawf.dev/docs` (Basic Auth, minta kredensial ke tim BE) |
 | Kontrak API | [`docs/openapi.json`](docs/openapi.json) |
+| Dokumen PDF | [`docs/Asupin-Backend.pdf`](docs/Asupin-Backend.pdf) (dibuat ulang dengan `python docs/build_pdf.py`, butuh `pip install reportlab`) |
 | Panduan frontend | [`README-frontend.md`](README-frontend.md) |
 | Panduan deploy | [`deploy/README.md`](deploy/README.md) |
 | Riwayat perubahan | [`CHANGELOG.md`](CHANGELOG.md) |

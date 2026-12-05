@@ -1,0 +1,1600 @@
+//! End-to-end HTTP tests against a throwaway Postgres+PostGIS database per test (`#[sqlx::test]`).
+//! Requires `DATABASE_URL` pointing at a superuser-capable server.
+
+use std::sync::Arc;
+
+use api::{app::build_app, config::Config, scan::Scanner, state::AppState};
+use async_trait::async_trait;
+use axum::{
+    body::Body,
+    http::{header, Method, Request, StatusCode},
+    Router,
+};
+use http_body_util::BodyExt;
+use serde_json::{json, Value};
+use sqlx::PgPool;
+use tower::ServiceExt;
+use uuid::Uuid;
+use vision::{Detector, RawDetection, SanitizedImage, VisionError};
+
+// ---- harness ---------------------------------------------------------------------------------
+
+struct Client {
+    app: Router,
+}
+
+impl Client {
+    async fn new(pool: PgPool) -> Self {
+        Self::with_state(AppState::new(Config::for_tests(), pool).await.unwrap())
+    }
+
+    fn with_state(state: AppState) -> Self {
+        Self {
+            app: build_app(state),
+        }
+    }
+
+    async fn raw(&self, req: Request<Body>) -> (StatusCode, Value) {
+        let res = self.app.clone().oneshot(req).await.unwrap();
+        let status = res.status();
+        let bytes = res.into_body().collect().await.unwrap().to_bytes();
+        let v = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        (status, v)
+    }
+
+    async fn call(
+        &self,
+        method: Method,
+        path: &str,
+        token: Option<&str>,
+        body: Option<Value>,
+    ) -> (StatusCode, Value) {
+        let mut b = Request::builder().method(method).uri(path);
+        if let Some(t) = token {
+            b = b.header(header::AUTHORIZATION, format!("Bearer {t}"));
+        }
+        let req = match body {
+            Some(v) => b
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(v.to_string()))
+                .unwrap(),
+            None => b.body(Body::empty()).unwrap(),
+        };
+        self.raw(req).await
+    }
+
+    async fn get(&self, path: &str, token: &str) -> (StatusCode, Value) {
+        self.call(Method::GET, path, Some(token), None).await
+    }
+    async fn post(&self, path: &str, token: &str, body: Value) -> (StatusCode, Value) {
+        self.call(Method::POST, path, Some(token), Some(body)).await
+    }
+
+    /// Registers a GERD + peanut-allergy user and returns `(access_token, refresh_token, user_id)`.
+    async fn register(&self, email: &str) -> (String, String, Uuid) {
+        let (st, v) = self
+            .call(
+                Method::POST,
+                "/api/v1/auth/register",
+                None,
+                Some(register_body(email)),
+            )
+            .await;
+        assert_eq!(st, StatusCode::CREATED, "{v}");
+        (
+            v["data"]["access_token"].as_str().unwrap().to_string(),
+            v["data"]["refresh_token"].as_str().unwrap().to_string(),
+            v["data"]["user"]["id"].as_str().unwrap().parse().unwrap(),
+        )
+    }
+}
+
+fn register_body(email: &str) -> Value {
+    json!({
+        "name": "Nawfal", "email": email, "password": "rahasia123",
+        "birth_date": "2005-03-14", "height_cm": 170, "weight_kg": 65,
+        "gender": "male", "activity_level": "light",
+        "medical_conditions": ["gerd"], "allergies": ["peanut"],
+        "other_conditions_note": "sering pusing kalau telat makan"
+    })
+}
+
+// ---- fixtures --------------------------------------------------------------------------------
+
+const A: (f64, f64) = (-6.9825, 110.4093); // campus warung cluster
+const B: (f64, f64) = (-6.9600, 110.4093); // ≈2.5 km north of A
+
+async fn food(pool: &PgPool, name: &str, tags: &[&str], yolo: Option<&str>) -> Uuid {
+    let id = db::new_id();
+    sqlx::query(
+        "INSERT INTO food_items (id, name, yolo_label, default_portion_g, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g)
+         VALUES ($1, $2, $3, 100, 200, 10, 20, 5)",
+    )
+    .bind(id).bind(name).bind(yolo).execute(pool).await.unwrap();
+    for t in tags {
+        sqlx::query("INSERT INTO food_item_tags (food_item_id, tag_code) VALUES ($1, $2)")
+            .bind(id)
+            .bind(t)
+            .execute(pool)
+            .await
+            .unwrap();
+    }
+    id
+}
+
+async fn vendor(pool: &PgPool, name: &str, (lat, lng): (f64, f64)) -> Uuid {
+    let id = db::new_id();
+    sqlx::query(
+        "INSERT INTO vendors (id, name, type, location) VALUES ($1, $2, 'warteg', ST_SetSRID(ST_MakePoint($4, $3), 4326)::geography)",
+    )
+    .bind(id).bind(name).bind(lat).bind(lng).execute(pool).await.unwrap();
+    id
+}
+
+async fn menu(
+    pool: &PgPool,
+    vendor: Uuid,
+    name: &str,
+    price: i64,
+    kcal: i32,
+    protein: f32,
+    comps: &[Uuid],
+) -> Uuid {
+    let id = db::new_id();
+    sqlx::query(
+        "INSERT INTO menus (id, vendor_id, name, price_idr, calories, protein_g, carbs_g, fat_g) VALUES ($1,$2,$3,$4,$5,$6,50,10)",
+    )
+    .bind(id).bind(vendor).bind(name).bind(price).bind(kcal).bind(protein).execute(pool).await.unwrap();
+    for c in comps {
+        sqlx::query(
+            "INSERT INTO menu_components (menu_id, food_item_id, grams) VALUES ($1, $2, 100)",
+        )
+        .bind(id)
+        .bind(c)
+        .execute(pool)
+        .await
+        .unwrap();
+    }
+    id
+}
+
+struct World {
+    ayam: Uuid,
+    pecel: Uuid,
+    sambal_ayam: Uuid,
+    no_data: Uuid,
+    far: Uuid,
+}
+
+async fn world(pool: &PgPool) -> World {
+    let nasi = food(pool, "Nasi", &[], None).await;
+    let ayam_f = food(pool, "Ayam bakar", &[], None).await;
+    let kacang = food(pool, "Bumbu kacang", &["contains_peanut"], None).await;
+    let sambal = food(pool, "Sambal", &["spicy"], None).await;
+    let va = vendor(pool, "Warteg Bahari", A).await;
+    let vb = vendor(pool, "Warung Jauh", B).await;
+    World {
+        ayam: menu(
+            pool,
+            va,
+            "Nasi Ayam Bakar",
+            16_000,
+            540,
+            34.0,
+            &[nasi, ayam_f],
+        )
+        .await,
+        pecel: menu(
+            pool,
+            va,
+            "Nasi Pecel Kacang",
+            12_000,
+            480,
+            14.0,
+            &[nasi, kacang],
+        )
+        .await,
+        sambal_ayam: menu(
+            pool,
+            va,
+            "Nasi Sambal Ayam",
+            14_000,
+            520,
+            30.0,
+            &[nasi, ayam_f, sambal],
+        )
+        .await,
+        no_data: menu(pool, va, "Nasi Telur (tanpa data)", 10_000, 450, 15.0, &[]).await,
+        far: menu(pool, vb, "Nasi Soto", 9_000, 430, 20.0, &[nasi]).await,
+    }
+}
+
+// ---- auth & profile --------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn register_login_refresh_flow(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/register",
+            None,
+            Some(register_body("Nawfal@Example.com")),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let d = &v["data"];
+    assert_eq!(v["status"], "success");
+    // blueprint example corrected: BMR 1612.5 -> 1613 (rounded), TDEE 2217
+    assert_eq!(d["nutrition_targets"]["bmr_kcal"], 1613);
+    assert_eq!(d["nutrition_targets"]["tdee_kcal"], 2217);
+    assert_eq!(d["nutrition_targets"]["target_kcal"], 2217);
+    assert_eq!(
+        d["nutrition_targets"]["target_macros"],
+        json!({"carbs_g": 277, "protein_g": 111, "fat_g": 74})
+    );
+    let rules: Vec<&str> = d["medical_guard_rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap())
+        .collect();
+    assert!(rules.contains(&"avoid_spicy") && rules.contains(&"exclude_peanut"));
+    assert_eq!(d["user"]["email"], "nawfal@example.com");
+
+    // duplicate email (case-insensitive) -> 409
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/register",
+            None,
+            Some(register_body("nawfal@example.com")),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(v["error"]["code"], "CONFLICT");
+
+    // login ok / wrong password / unknown email
+    let login = |pw: &str, email: &str| json!({"email": email, "password": pw});
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/login",
+            None,
+            Some(login("rahasia123", "nawfal@example.com")),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    let refresh = v["data"]["refresh_token"].as_str().unwrap().to_string();
+    let access = v["data"]["access_token"].as_str().unwrap().to_string();
+    assert_eq!(
+        c.call(
+            Method::POST,
+            "/api/v1/auth/login",
+            None,
+            Some(login("salah-banget", "nawfal@example.com"))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        c.call(
+            Method::POST,
+            "/api/v1/auth/login",
+            None,
+            Some(login("rahasia123", "orang@lain.com"))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+
+    // token works; refresh rotates and the old token dies
+    assert_eq!(c.get("/api/v1/profile", &access).await.0, StatusCode::OK);
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/refresh",
+            None,
+            Some(json!({"refresh_token": refresh})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    let new_refresh = v["data"]["refresh_token"].as_str().unwrap().to_string();
+    assert_ne!(new_refresh, refresh);
+    assert_eq!(
+        c.call(
+            Method::POST,
+            "/api/v1/auth/refresh",
+            None,
+            Some(json!({"refresh_token": refresh}))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    // logout revokes
+    assert_eq!(
+        c.call(
+            Method::POST,
+            "/api/v1/auth/logout",
+            None,
+            Some(json!({"refresh_token": new_refresh}))
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        c.call(
+            Method::POST,
+            "/api/v1/auth/refresh",
+            None,
+            Some(json!({"refresh_token": new_refresh}))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn register_validation_errors_use_the_envelope(pool: PgPool) {
+    let c = Client::new(pool.clone()).await;
+    let body = json!({
+        "name": "", "email": "bukan-email", "password": "pendek", "birth_date": "2035-01-01",
+        "height_cm": 20, "weight_kg": 65, "gender": "male", "activity_level": "light",
+        "medical_conditions": ["zzz"], "allergies": ["peanut"]
+    });
+    let (st, v) = c
+        .call(Method::POST, "/api/v1/auth/register", None, Some(body))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(v["status"], "error");
+    assert_eq!(v["error"]["code"], "VALIDATION_ERROR");
+    // email/name/password come from validator; the rest from the domain checks
+    let f = &v["error"]["fields"];
+    assert!(
+        f["email"].is_string() && f["password"].is_string() && f["name"].is_string(),
+        "{f}"
+    );
+
+    // domain-level fields (separate request so validator errors don't mask them)
+    let body = json!({
+        "name": "A", "email": "a@b.co", "password": "panjang123", "birth_date": "2035-01-01",
+        "height_cm": 20, "weight_kg": 65, "gender": "male", "activity_level": "light",
+        "medical_conditions": ["zzz"]
+    });
+    let (st, v) = c
+        .call(Method::POST, "/api/v1/auth/register", None, Some(body))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let f = &v["error"]["fields"];
+    assert!(
+        f["birth_date"].is_string()
+            && f["height_cm"].is_string()
+            && f["medical_conditions"].is_string(),
+        "{f}"
+    );
+    // nothing half-created
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+
+    // malformed JSON is also a 422 envelope, not a 400 text body
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/login",
+            None,
+            Some(json!("nope")),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert_eq!(v["error"]["code"], "VALIDATION_ERROR");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn protected_routes_need_a_token_and_docs_are_off(pool: PgPool) {
+    let c = Client::new(pool).await;
+    for path in [
+        "/api/v1/profile",
+        "/api/v1/dashboard/summary",
+        "/api/v1/tracker/logs",
+        "/api/v1/education/tips",
+    ] {
+        let (st, v) = c.call(Method::GET, path, None, None).await;
+        assert_eq!(st, StatusCode::UNAUTHORIZED, "{path}");
+        assert_eq!(v["error"]["code"], "UNAUTHORIZED");
+    }
+    assert_eq!(
+        c.call(Method::GET, "/api/v1/profile", Some("garbage"), None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        c.call(Method::GET, "/docs", None, None).await.0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        c.call(Method::GET, "/openapi.json", None, None).await.0,
+        StatusCode::NOT_FOUND
+    );
+    // public endpoints
+    assert_eq!(
+        c.call(Method::GET, "/health", None, None).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        c.call(Method::GET, "/ready", None, None).await.0,
+        StatusCode::OK
+    );
+    let (st, v) = c
+        .call(Method::GET, "/api/v1/meta/register-options", None, None)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["data"]["activity_levels"].as_array().unwrap().len(), 4);
+    assert!(v["data"]["medical_conditions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|x| x["code"] == "gout"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn profile_patch_recomputes_targets_and_medical_replace(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("p@x.co").await;
+    let (st, v) = c
+        .call(
+            Method::PATCH,
+            "/api/v1/profile",
+            Some(&tok),
+            Some(json!({"goal": "bulking", "weight_kg": 70, "daily_budget_idr": 40000})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    // BMR = 10*70 + 6.25*170 - 5*age + 5 ; TDEE x1.375 ; +300
+    let age = v["data"]["body"]["age"].as_i64().unwrap() as f64;
+    let bmr = 700.0 + 1062.5 - 5.0 * age + 5.0;
+    assert_eq!(
+        v["data"]["nutrition_targets"]["bmr_kcal"],
+        bmr.round() as i64
+    );
+    assert_eq!(
+        v["data"]["nutrition_targets"]["target_kcal"],
+        (bmr * 1.375 + 300.0).round() as i64
+    );
+    assert_eq!(v["data"]["daily_budget_idr"], 40000);
+
+    let (st, v) = c
+        .call(
+            Method::PUT,
+            "/api/v1/profile/medical",
+            Some(&tok),
+            Some(json!({"medical_conditions": ["hypertension", "diabetes"], "allergies": []})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    let rules: Vec<&str> = v["data"]["medical_guard_rules"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap())
+        .collect();
+    assert!(
+        rules.contains(&"limit_sodium")
+            && rules.contains(&"avoid_high_sugar")
+            && !rules.contains(&"exclude_peanut")
+    );
+    let (st, v) = c
+        .call(
+            Method::PUT,
+            "/api/v1/profile/medical",
+            Some(&tok),
+            Some(json!({"medical_conditions": ["ghost"]})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(v["error"]["fields"]["medical_conditions"].is_string());
+
+    // out-of-range body values are rejected on patch too
+    let (st, _) = c
+        .call(
+            Method::PATCH,
+            "/api/v1/profile",
+            Some(&tok),
+            Some(json!({"weight_kg": 900})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // reminders
+    let (st, v) = c
+        .call(Method::PUT, "/api/v1/profile/reminders", Some(&tok), Some(json!({"reminders": [{"slot": "Siang", "local_time": "12:30", "enabled": true}, {"slot": "Pagi", "local_time": "07:00", "enabled": false}]})))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["reminders"][0]["slot"], "Pagi");
+    let (st, _) = c
+        .call(
+            Method::PUT,
+            "/api/v1/profile/reminders",
+            Some(&tok),
+            Some(json!({"reminders": [{"slot": "Subuh", "local_time": "99:00", "enabled": true}]})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn birthday_triggers_target_recalculation(pool: PgPool) {
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, uid) = c.register("bd@x.co").await;
+    // pretend the stored targets were computed for an older age with stale numbers
+    sqlx::query("UPDATE nutri_profiles SET computed_age = computed_age - 1, bmr_kcal = 1, tdee_kcal = 1, target_kcal = 1 WHERE user_id = $1")
+        .bind(uid).execute(&pool).await.unwrap();
+    let (st, v) = c.get("/api/v1/profile", &tok).await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(
+        v["data"]["nutrition_targets"]["target_kcal"]
+            .as_i64()
+            .unwrap()
+            > 1500
+    );
+}
+
+// ---- recommendations -------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn budget_search_applies_guard_budget_and_ranking(pool: PgPool) {
+    let w = world(&pool).await;
+    // two more clean warung close by so the 1.5 km result set is full without widening
+    let nasi: Uuid = sqlx::query_scalar("SELECT id FROM food_items WHERE name = 'Nasi'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let vc = vendor(&pool, "Warung C", (-6.9830, 110.4093)).await;
+    let vd = vendor(&pool, "Warung D", (-6.9835, 110.4098)).await;
+    menu(&pool, vc, "Nasi Goreng", 15_000, 600, 18.0, &[nasi]).await;
+    menu(&pool, vd, "Mie Ayam", 13_000, 550, 22.0, &[nasi]).await;
+
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, _) = c.register("r@x.co").await;
+    let (st, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": A.0, "lng": A.1, "meal_slot": "Siang"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    let items = d["items"].as_array().unwrap();
+    let ids: Vec<String> = items
+        .iter()
+        .map(|i| i["menu_id"].as_str().unwrap().to_string())
+        .collect();
+    assert!(
+        !ids.contains(&w.pecel.to_string()),
+        "peanut menu must be excluded"
+    );
+    assert!(!ids.contains(&w.far.to_string()), "outside 1.5 km radius");
+    assert!(items
+        .iter()
+        .all(|i| i["price_idr"].as_i64().unwrap() <= 20000));
+    // diversification: at most 2 menus per vendor (Warteg Bahari has 3 eligible)
+    assert_eq!(
+        items
+            .iter()
+            .filter(|i| i["vendor_name"] == "Warteg Bahari")
+            .count(),
+        2
+    );
+    assert_eq!(items.len(), 4);
+    assert!(d["fallback"].is_null());
+    let by = |id: Uuid| items.iter().find(|i| i["menu_id"] == id.to_string());
+    let ayam = by(w.ayam).expect("high-protein clean menu is recommended");
+    assert_eq!(ayam["medical_safe"], true);
+    assert!(ayam["tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|t| t == "Aman Maag"));
+    assert_eq!(ayam["budget_left_idr"], 4000);
+    assert!(ayam["reason"].as_str().unwrap().contains("Rp4.000"));
+    assert!(items
+        .iter()
+        .all(|i| (0.0..=1.0).contains(&i["score"].as_f64().unwrap())));
+    let ranks: Vec<i64> = items.iter().map(|i| i["rank"].as_i64().unwrap()).collect();
+    assert_eq!(ranks, [1, 2, 3, 4]);
+    let scores: Vec<f64> = items.iter().map(|i| i["score"].as_f64().unwrap()).collect();
+    assert!(
+        scores.windows(2).all(|p| p[0] >= p[1]),
+        "sorted by score: {scores:?}"
+    );
+    assert_eq!(d["context"]["meal_slot"], "Siang");
+    assert_eq!(d["context"]["needs_this_meal"]["calories"], 1109); // 2217 kcal / 2 slots left
+    assert!(d["disclaimer"]
+        .as_str()
+        .unwrap()
+        .contains("bukan pengganti saran dokter"));
+    // request persisted
+    let rid = d["request_id"].as_str().unwrap();
+    let n: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM recommendation_requests WHERE id = $1::uuid")
+            .bind(rid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(n, 1);
+
+    // budget 14.000 removes the 16.000 menu: the spicy menu (GERD warning) and the unverified one remain
+    let (_, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 14000, "lat": A.0, "lng": A.1, "meal_slot": "Siang"}),
+        )
+        .await;
+    let items = v["data"]["items"].as_array().unwrap();
+    let by = |id: Uuid| {
+        items
+            .iter()
+            .find(|i| i["menu_id"] == id.to_string())
+            .unwrap()
+    };
+    assert_eq!(
+        by(w.sambal_ayam)["medical_warnings"][0]["rule_key"],
+        "avoid_spicy"
+    );
+    assert_eq!(
+        by(w.sambal_ayam)["medical_safe"],
+        true,
+        "penalised, not excluded"
+    );
+    assert!(
+        by(w.no_data)["medical_safe"].is_null(),
+        "unverified is never reported as safe"
+    );
+    assert!(by(w.no_data)["tags"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|t| t != "Aman Maag"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn search_falls_back_to_wider_radius_then_budget_too_low(pool: PgPool) {
+    let w = world(&pool).await;
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("f@x.co").await;
+    // standing next to the far warung: 1 hit within 1.5 km (<3) => widen to 3 km, which adds the cluster
+    let (_, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": B.0, "lng": B.1, "meal_slot": "Siang"}),
+        )
+        .await;
+    assert_eq!(v["data"]["fallback"], "radius_expanded", "{v}");
+    assert_eq!(v["data"]["context"]["searched_radius_m"], 3000);
+    assert!(v["data"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|i| i["menu_id"] == w.far.to_string()));
+
+    // nothing affordable: no recipes seeded in this DB => budget_too_low + cheapest safe price
+    let (st, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 3000, "lat": A.0, "lng": A.1}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["data"]["items"].as_array().unwrap().len(), 0);
+    assert_eq!(v["data"]["fallback"], "budget_too_low");
+    assert_eq!(v["data"]["min_price_nearby_idr"], 9000);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn too_cheap_budget_offers_home_recipes(pool: PgPool) {
+    world(&pool).await;
+    sqlx::query("INSERT INTO recipes (id, title, cost_idr, calories, protein_g, carbs_g, fat_g, needs_rice_cooker) VALUES ($1, 'Telur rebus + nasi', 4000, 400, 18, 50, 10, true)")
+        .bind(db::new_id()).execute(&pool).await.unwrap();
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("h@x.co").await;
+    let (_, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 5000, "lat": A.0, "lng": A.1}),
+        )
+        .await;
+    assert_eq!(v["data"]["fallback"], "home_recipes", "{v}");
+    assert_eq!(v["data"]["home_recipes"][0]["title"], "Telur rebus + nasi");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn search_validates_input_and_requires_profile(pool: PgPool) {
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, _) = c.register("v@x.co").await;
+    let (st, v) = c
+        .post("/api/v1/recommendations/search", &tok, json!({"budget_idr": 100, "lat": 50.0, "lng": 0.0, "meal_slot": "Brunch", "radius_m": 99999, "limit": 99}))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let f = v["error"]["fields"].as_object().unwrap();
+    for k in ["budget_idr", "lat", "lng", "meal_slot", "radius_m", "limit"] {
+        assert!(f.contains_key(k), "missing {k}: {f:?}");
+    }
+    // account without a nutrition profile (Google-style) -> PROFILE_REQUIRED
+    let id = db::new_id();
+    sqlx::query("INSERT INTO users (id, email) VALUES ($1, 'np@x.co')")
+        .bind(id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let state = AppState::new(Config::for_tests(), pool).await.unwrap();
+    let token = state.jwt.issue_access(id).unwrap();
+    let c2 = Client::with_state(state);
+    let (st, v) = c2
+        .post(
+            "/api/v1/recommendations/search",
+            &token,
+            json!({"budget_idr": 20000, "lat": A.0, "lng": A.1}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+    assert_eq!(v["error"]["code"], "PROFILE_REQUIRED");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn recommendation_request_rate_limit_is_30_per_minute(pool: PgPool) {
+    world(&pool).await;
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("rl@x.co").await;
+    let body = json!({"budget_idr": 20000, "lat": A.0, "lng": A.1});
+    for i in 0..30 {
+        assert_eq!(
+            c.post("/api/v1/recommendations/search", &tok, body.clone())
+                .await
+                .0,
+            StatusCode::OK,
+            "request {i}"
+        );
+    }
+    let (st, v) = c.post("/api/v1/recommendations/search", &tok, body).await;
+    assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(v["error"]["code"], "RATE_LIMITED");
+}
+
+// ---- LokaMakan -------------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn lokamakan_nearby_detail_and_filters(pool: PgPool) {
+    let w = world(&pool).await;
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("l@x.co").await;
+    let url = format!("/api/v1/lokamakan/nearby?lat={}&lng={}", A.0, A.1);
+    let (st, v) = c.get(&url, &tok).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let items = v["data"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "only the cluster is within 1.5 km");
+    assert_eq!(items[0]["name"], "Warteg Bahari");
+    assert_eq!(items[0]["menu_count"], 3, "peanut menu is hidden");
+    assert_eq!(items[0]["safe_menu_count"], 2); // ayam + sambal ayam (warning but not excluded); no_data unverified
+    assert_eq!(items[0]["min_price_idr"], 10_000);
+    // safe_only drops unverified menus
+    let (_, v) = c
+        .get(&format!("{url}&safe_only=true&max_price=15000"), &tok)
+        .await;
+    assert_eq!(v["data"]["items"][0]["menu_count"], 1);
+    // wider radius & pagination
+    let (_, v) = c.get(&format!("{url}&radius_m=3000&limit=1"), &tok).await;
+    assert_eq!(v["data"]["items"].as_array().unwrap().len(), 1);
+    let cur = v["data"]["next_cursor"].as_str().unwrap().to_string();
+    let (_, v2) = c
+        .get(&format!("{url}&radius_m=3000&limit=1&cursor={cur}"), &tok)
+        .await;
+    assert_eq!(v2["data"]["items"][0]["name"], "Warung Jauh");
+    assert!(v2["data"]["next_cursor"].is_null());
+    // bad filter
+    assert_eq!(
+        c.get(&format!("{url}&tags=nonsense"), &tok).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    let vid: String = {
+        let (_, v) = c.get(&url, &tok).await;
+        v["data"]["items"][0]["vendor_id"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    };
+    let (st, v) = c
+        .get(
+            &format!("/api/v1/lokamakan/vendors/{vid}?lat={}&lng={}", A.0, A.1),
+            &tok,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert!(v["data"]["distance_m"].as_i64().unwrap() < 5);
+    assert_eq!(v["data"]["menus"].as_array().unwrap().len(), 4);
+    let pecel = v["data"]["menus"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["menu_id"] == w.pecel.to_string())
+        .unwrap()
+        .clone();
+    assert_eq!(
+        pecel["medical_safe"], false,
+        "detail view still labels it unsafe"
+    );
+    let (st, v) = c
+        .get(&format!("/api/v1/lokamakan/menus/{}", w.sambal_ayam), &tok)
+        .await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["data"]["components"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        c.get(&format!("/api/v1/lokamakan/menus/{}", Uuid::now_v7()), &tok)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+// ---- tracker & dashboard ---------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn tracker_server_side_nutrition_isolation_and_dashboard(pool: PgPool) {
+    let w = world(&pool).await;
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, _) = c.register("t@x.co").await;
+    let (tok2, _, _) = c.register("t2@x.co").await;
+
+    // recommendation -> choose -> log
+    let (_, rec) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": A.0, "lng": A.1}),
+        )
+        .await;
+    let rid = rec["data"]["request_id"].as_str().unwrap().to_string();
+    let (st, v) = c
+        .post("/api/v1/tracker/log", &tok, json!({
+            "source": "menu", "menu_id": w.ayam, "recommendation_id": rid, "portion_multiplier": 2,
+            "nutrition": {"calories": 1, "protein_g": 1, "carbs_g": 1, "fat_g": 1}
+        }))
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    let log = &v["data"]["log"];
+    assert_eq!(
+        log["nutrition"]["calories"], 1080,
+        "client nutrition ignored, 2x menu"
+    );
+    assert_eq!(log["price_idr"], 16000);
+    let chosen: Option<Uuid> = sqlx::query_scalar(
+        "SELECT chosen_menu_id FROM recommendation_requests WHERE id = $1::uuid",
+    )
+    .bind(&rid)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(chosen, Some(w.ayam));
+    let log_id = log["id"].as_str().unwrap().to_string();
+
+    // manual needs nutrition + title; future eaten_at rejected
+    assert_eq!(
+        c.post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "Roti"})
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let (st, _) = c.post("/api/v1/tracker/log", &tok, json!({"source": "manual", "title": "Roti", "price_idr": 3000, "nutrition": {"calories": 250, "protein_g": 6, "carbs_g": 45, "fat_g": 4}})).await;
+    assert_eq!(st, StatusCode::CREATED);
+    let (st, _) = c.post("/api/v1/tracker/log", &tok, json!({"source": "manual", "title": "Roti", "eaten_at": "2099-01-01T00:00:00Z", "nutrition": {"calories": 250, "protein_g": 6, "carbs_g": 45, "fat_g": 4}})).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (_, v) = c.get("/api/v1/dashboard/summary", &tok).await;
+    let d = &v["data"];
+    assert_eq!(d["consumed"]["calories"], 1330);
+    assert_eq!(d["consumed"]["spent_idr"], 19000);
+    assert_eq!(d["budget"]["remaining_today_idr"], 11000);
+    assert_eq!(d["budget"]["weekly_budget_idr"], 210000);
+    assert_eq!(d["budget"]["spent_week_idr"], 19000);
+    assert_eq!(d["remaining"]["calories"], 2217 - 1330);
+    assert!(d["top_recommendation"].is_null(), "no location given");
+    assert!(d["tip"].is_null(), "no tips seeded in this DB");
+    let (_, v) = c
+        .get(
+            &format!("/api/v1/dashboard/summary?lat={}&lng={}", A.0, A.1),
+            &tok,
+        )
+        .await;
+    assert!(v["data"]["top_recommendation"]["menu_id"].is_string());
+    assert!(
+        v["data"]["top_recommendation"]["price_idr"]
+            .as_i64()
+            .unwrap()
+            <= 11000
+    );
+
+    // another user cannot see, edit or delete it
+    let (_, other) = c.get("/api/v1/tracker/logs", &tok2).await;
+    assert_eq!(other["data"]["logs"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        c.call(
+            Method::PATCH,
+            &format!("/api/v1/tracker/logs/{log_id}"),
+            Some(&tok2),
+            Some(json!({"title": "hack"}))
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        c.call(
+            Method::DELETE,
+            &format!("/api/v1/tracker/logs/{log_id}"),
+            Some(&tok2),
+            None
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+
+    // owner can correct then delete
+    let (st, v) = c.call(Method::PATCH, &format!("/api/v1/tracker/logs/{log_id}"), Some(&tok), Some(json!({"price_idr": 15000, "nutrition": {"calories": 700, "protein_g": 40, "carbs_g": 60, "fat_g": 10}}))).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(v["data"]["day_totals"]["calories"], 950);
+    assert_eq!(
+        c.call(
+            Method::DELETE,
+            &format!("/api/v1/tracker/logs/{log_id}"),
+            Some(&tok),
+            None
+        )
+        .await
+        .0,
+        StatusCode::NO_CONTENT
+    );
+    let (_, v) = c.get("/api/v1/tracker/logs", &tok).await;
+    assert_eq!(v["data"]["logs"].as_array().unwrap().len(), 1);
+}
+
+// ---- survival mode ---------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn survival_plan_feasible_and_infeasible(pool: PgPool) {
+    world(&pool).await;
+    for (i, (title, cost)) in [
+        ("Nasi telur", 5000),
+        ("Mie telur sayur", 6000),
+        ("Nasi tempe orek", 4500),
+        ("Oatmeal pisang", 5500),
+        ("Nasi tahu", 4000),
+        ("Bubur kacang hijau", 5000),
+        ("Nasi sarden", 7000),
+    ]
+    .iter()
+    .enumerate()
+    {
+        sqlx::query("INSERT INTO recipes (id, title, cost_idr, calories, protein_g, carbs_g, fat_g, needs_rice_cooker) VALUES ($1,$2,$3,650,22,80,15,$4)")
+            .bind(db::new_id()).bind(*title).bind(*cost as i64).bind(i % 2 == 0).execute(&pool).await.unwrap();
+    }
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, _) = c.register("s@x.co").await;
+    let req = |budget: i64, rc: bool| json!({"remaining_budget_idr": budget, "days_count": 3, "has_rice_cooker": rc, "lat": A.0, "lng": A.1});
+    let (st, v) = c
+        .post("/api/v1/planner/survival-mode", &tok, req(60_000, true))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    assert_eq!(d["days"].as_array().unwrap().len(), 3);
+    assert!(d["total_cost_idr"].as_i64().unwrap() <= 60_000);
+    assert_eq!(
+        d["budget_left_idr"].as_i64().unwrap(),
+        60_000 - d["total_cost_idr"].as_i64().unwrap()
+    );
+    for day in d["days"].as_array().unwrap() {
+        assert_eq!(day["meals"].as_array().unwrap().len(), 3);
+        assert!(
+            day["total_calories"].as_i64().unwrap() >= 1613,
+            "never below BMR"
+        );
+    }
+    // allergen-excluded pecel never appears
+    assert!(!d.to_string().contains("Pecel"));
+    // latest returns the stored plan
+    let (st, latest) = c.get("/api/v1/planner/survival-mode/latest", &tok).await;
+    assert_eq!(st, StatusCode::OK);
+    assert_eq!(latest["data"]["plan_id"], d["plan_id"]);
+
+    // no rice cooker: those recipes are not offered
+    let (_, v) = c
+        .post("/api/v1/planner/survival-mode", &tok, req(60_000, false))
+        .await;
+    let titles = v["data"].to_string();
+    for t in ["Nasi telur", "Nasi tempe orek", "Nasi tahu", "Nasi sarden"] {
+        assert!(
+            !titles.contains(&format!("\"title\":\"{t}\"")),
+            "{t} needs a rice cooker"
+        );
+    }
+
+    // far too little money
+    let (st, v) = c
+        .post("/api/v1/planner/survival-mode", &tok, req(5_000, true))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(v["error"]["code"], "INFEASIBLE_PLAN");
+    assert!(
+        v["error"]["details"]["min_budget_needed_idr"]
+            .as_i64()
+            .unwrap()
+            > 5_000
+    );
+    assert_eq!(
+        c.post(
+            "/api/v1/planner/survival-mode",
+            &tok,
+            json!({"remaining_budget_idr": 60000, "days_count": 99, "lat": A.0, "lng": A.1})
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+// ---- education & reports ---------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn education_is_personalised_and_bookmarkable(pool: PgPool) {
+    for (title, cat, conds) in [
+        ("Tips umum", "umum", "{}"),
+        ("Tips maag", "maag_gerd", "{gerd}"),
+        ("Tips diabetes", "diabetes", "{diabetes}"),
+    ] {
+        sqlx::query("INSERT INTO tips (id, category, title, body_md, relevant_conditions) VALUES ($1,$2,$3,'isi',$4::text[])")
+            .bind(db::new_id()).bind(cat).bind(title).bind(conds).execute(&pool).await.unwrap();
+    }
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("e@x.co").await; // GERD user
+    let (_, v) = c.get("/api/v1/education/tips", &tok).await;
+    assert_eq!(
+        v["data"]["items"][0]["title"], "Tips maag",
+        "condition match ranks first"
+    );
+    assert_eq!(v["data"]["items"][0]["relevance"], 2);
+    let (_, v) = c.get("/api/v1/education/tips?limit=1", &tok).await;
+    assert!(v["data"]["next_cursor"].is_string());
+    let (_, v) = c
+        .get("/api/v1/education/tips?category=diabetes", &tok)
+        .await;
+    assert_eq!(v["data"]["items"].as_array().unwrap().len(), 1);
+
+    let tip = v["data"]["items"][0]["id"].as_str().unwrap().to_string();
+    let path = format!("/api/v1/education/tips/{tip}/bookmark");
+    assert_eq!(
+        c.call(Method::POST, &path, Some(&tok), None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        c.call(Method::POST, &path, Some(&tok), None).await.0,
+        StatusCode::NO_CONTENT,
+        "idempotent"
+    );
+    let (_, b) = c.get("/api/v1/education/bookmarks", &tok).await;
+    assert_eq!(b["data"]["items"].as_array().unwrap().len(), 1);
+    assert_eq!(b["data"]["items"][0]["bookmarked"], true);
+    assert_eq!(
+        c.call(Method::DELETE, &path, Some(&tok), None).await.0,
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        c.get("/api/v1/education/bookmarks", &tok).await.1["data"]["items"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(
+        c.call(
+            Method::POST,
+            &format!("/api/v1/education/tips/{}/bookmark", Uuid::now_v7()),
+            Some(&tok),
+            None
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn weekly_report_scores_and_advises(pool: PgPool) {
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, uid) = c.register("w@x.co").await;
+    // five logged days, low protein, calories on target: 2 entries/day
+    for back in 0..5 {
+        for (i, kcal) in [1100, 1100].iter().enumerate() {
+            let (st, _) = c
+                .post("/api/v1/tracker/log", &tok, json!({
+                    "source": "manual", "title": format!("m{back}{i}"), "price_idr": 20000,
+                    "eaten_at": (chrono::Utc::now() - chrono::Duration::days(back)).to_rfc3339(),
+                    "nutrition": {"calories": kcal, "protein_g": 30, "carbs_g": 150, "fat_g": 30}
+                }))
+                .await;
+            assert_eq!(st, StatusCode::CREATED);
+        }
+    }
+    let _ = uid;
+    // use a week window that surely contains the last 5 days: start 6 days back
+    let start =
+        (chrono::Utc::now() + chrono::Duration::hours(7) - chrono::Duration::days(6)).date_naive();
+    let (st, v) = c
+        .get(&format!("/api/v1/reports/weekly?week_start={start}"), &tok)
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    assert_eq!(d["logged_days"], 5);
+    assert_eq!(d["avg_calories"], 2200);
+    assert_eq!(d["total_spent_idr"], 200_000);
+    assert!(d["consistency_score"].as_i64().unwrap() > 0);
+    let advice = d["advice"].as_array().unwrap();
+    assert!(!advice.is_empty() && advice.len() <= 3);
+    assert!(
+        advice
+            .iter()
+            .any(|a| a.as_str().unwrap().contains("telur atau tempe")),
+        "{advice:?}"
+    );
+}
+
+// ---- food scan -------------------------------------------------------------------------------
+
+struct FakeDetector;
+
+#[async_trait]
+impl Detector for FakeDetector {
+    async fn detect(&self, img: &SanitizedImage) -> Result<Vec<RawDetection>, VisionError> {
+        let (w, h) = (img.width as f32, img.height as f32);
+        let det = |label: &str, conf: f32, b: [f32; 4]| RawDetection {
+            class_id: 0,
+            label: label.into(),
+            confidence: conf,
+            bbox: b,
+        };
+        Ok(vec![
+            det("plate", 0.95, [0.0, 0.0, w, h]),
+            det("nasi_putih", 0.9, [0.0, 0.0, w * 0.5, h * 0.5]), // 25 % of the plate -> besar
+            det("sambal", 0.8, [w * 0.6, 0.0, w * 0.7, h * 0.1]), // 1 % -> kecil
+            det("benda_aneh", 0.9, [0.0, 0.0, 5.0, 5.0]),
+        ])
+    }
+    fn model_version(&self) -> String {
+        "fake-0.1".into()
+    }
+    async fn health(&self) -> Result<(), VisionError> {
+        Ok(())
+    }
+}
+
+fn jpeg() -> Vec<u8> {
+    let img = image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+        64,
+        64,
+        image::Rgb([200, 120, 40]),
+    ));
+    let mut out = std::io::Cursor::new(Vec::new());
+    img.write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+    out.into_inner()
+}
+
+fn multipart(field: &str, filename: &str, bytes: &[u8]) -> (String, Vec<u8>) {
+    let boundary = "----asupintest";
+    let mut body = format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{filename}\"\r\nContent-Type: image/jpeg\r\n\r\n").into_bytes();
+    body.extend_from_slice(bytes);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn food_scan_then_confirm_creates_a_log(pool: PgPool) {
+    let nasi = food(&pool, "Nasi putih", &[], Some("nasi_putih")).await;
+    let _sambal = food(&pool, "Sambal", &["spicy"], Some("sambal")).await;
+    let mut state = AppState::new(Config::for_tests(), pool.clone())
+        .await
+        .unwrap();
+    state.scanner = Some(Arc::new(Scanner::with_parts(
+        Arc::new(FakeDetector),
+        Arc::new(object_store::memory::InMemory::new()),
+        2,
+        0.35,
+    )));
+    let c = Client::with_state(state);
+    let (tok, _, _) = c.register("sc@x.co").await; // GERD + peanut
+
+    let scan = |ct: String, body: Vec<u8>, tok: String| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/ai/food-scan")
+            .header(header::AUTHORIZATION, format!("Bearer {tok}"))
+            .header(header::CONTENT_TYPE, ct)
+            .body(Body::from(body))
+            .unwrap()
+    };
+    let (ct, body) = multipart("image", "makan.jpg", &jpeg());
+    let (st, v) = c.raw(scan(ct, body, tok.clone())).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    assert_eq!(d["needs_confirmation"], true);
+    assert_eq!(d["plate_detected"], true);
+    assert_eq!(d["model_version"], "fake-0.1");
+    assert_eq!(d["unrecognized_labels"], json!(["benda_aneh"]));
+    let items = d["items"].as_array().unwrap();
+    assert_eq!(items.len(), 2);
+    assert_eq!(items[0]["portion"], "besar");
+    assert_eq!(items[0]["estimated_grams"], 140.0);
+    assert_eq!(items[1]["portion"], "kecil");
+    // GERD user + spicy sambal -> warning, still "safe"
+    assert_eq!(d["medical"]["safe"], true);
+    assert_eq!(d["medical"]["warnings"][0]["rule_key"], "avoid_spicy");
+    let scan_id = d["scan_id"].as_str().unwrap().to_string();
+
+    // confirm with a corrected portion (200 g rice only)
+    let (st, v) = c
+        .post(
+            &format!("/api/v1/ai/food-scan/{scan_id}/confirm"),
+            &tok,
+            json!({"items": [{"item_id": nasi, "grams": 200}], "price_idr": 8000}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert_eq!(v["data"]["log"]["source"], "scan");
+    assert_eq!(v["data"]["log"]["nutrition"]["calories"], 400);
+    assert_eq!(v["data"]["log"]["price_idr"], 8000);
+    // corrections kept for retraining; second confirm is a conflict
+    let corr: Value = sqlx::query_scalar("SELECT corrections FROM food_scans WHERE id = $1::uuid")
+        .bind(&scan_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(corr["confirmed"][0]["grams"], 200.0);
+    let (st, _) = c
+        .post(
+            &format!("/api/v1/ai/food-scan/{scan_id}/confirm"),
+            &tok,
+            json!({"items": [{"item_id": nasi, "grams": 200}]}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+
+    // another user cannot confirm it; bad uploads are 422
+    let (tok2, _, _) = c.register("sc2@x.co").await;
+    assert_eq!(
+        c.post(
+            &format!("/api/v1/ai/food-scan/{scan_id}/confirm"),
+            &tok2,
+            json!({"items": [{"item_id": nasi, "grams": 50}]})
+        )
+        .await
+        .0,
+        StatusCode::NOT_FOUND
+    );
+    let (ct, body) = multipart("image", "x.jpg", b"definitely not an image");
+    assert_eq!(
+        c.raw(scan(ct, body, tok.clone())).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let (ct, body) = multipart("wrong_field", "x.jpg", &jpeg());
+    assert_eq!(
+        c.raw(scan(ct, body, tok.clone())).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    let (st, _) = c
+        .post(
+            &format!("/api/v1/ai/food-scan/{}/confirm", Uuid::now_v7()),
+            &tok,
+            json!({"items": []}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn food_scan_is_503_when_disabled(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("off@x.co").await;
+    let (ct, body) = multipart("image", "x.jpg", &jpeg());
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/api/v1/ai/food-scan")
+        .header(header::AUTHORIZATION, format!("Bearer {tok}"))
+        .header(header::CONTENT_TYPE, ct)
+        .body(Body::from(body))
+        .unwrap();
+    let (st, v) = c.raw(req).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(v["error"]["code"], "UNAVAILABLE");
+}
+
+// ---- account deletion ------------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deleting_the_account_removes_all_user_data(pool: PgPool) {
+    let w = world(&pool).await;
+    let c = Client::new(pool.clone()).await;
+    let (tok, rt, uid) = c.register("d@x.co").await;
+    c.post(
+        "/api/v1/tracker/log",
+        &tok,
+        json!({"source": "menu", "menu_id": w.ayam}),
+    )
+    .await;
+    c.post(
+        "/api/v1/recommendations/search",
+        &tok,
+        json!({"budget_idr": 20000, "lat": A.0, "lng": A.1}),
+    )
+    .await;
+    assert_eq!(
+        c.call(Method::DELETE, "/api/v1/account", Some(&tok), None)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
+    );
+    for table in [
+        "users",
+        "nutri_profiles",
+        "user_conditions",
+        "user_allergies",
+        "food_logs",
+        "recommendation_requests",
+        "refresh_tokens",
+        "weight_history",
+    ] {
+        let col = if table == "users" { "id" } else { "user_id" };
+        let n: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {table} WHERE {col} = $1"))
+            .bind(uid)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(n, 0, "{table}");
+    }
+    // vendors/menus (shared data) survive; the old token no longer maps to a user
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM menus")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 5);
+    assert_eq!(
+        c.call(
+            Method::POST,
+            "/api/v1/auth/refresh",
+            None,
+            Some(json!({"refresh_token": rt}))
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        c.get("/api/v1/profile", &tok).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+}
+
+// ---- AI assistant (mock LLM) -----------------------------------------------------------------
+
+/// Serves an OpenAI-compatible `/chat/completions` that always answers `content` with `status`.
+async fn mock_llm(status: u16, content: String) -> String {
+    let app = Router::new().route(
+        "/chat/completions",
+        axum::routing::post(move || {
+            let content = content.clone();
+            async move {
+                (
+                    StatusCode::from_u16(status).unwrap(),
+                    axum::Json(json!({"choices": [{"message": {"role": "assistant", "content": content}}]})),
+                )
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}")
+}
+
+async fn client_with_llm(pool: PgPool, base_url: String) -> Client {
+    let mut cfg = Config::for_tests();
+    cfg.llm_enabled = true;
+    cfg.llm_api_key = Some("test-key".into());
+    cfg.llm_base_url = base_url;
+    Client::with_state(AppState::new(cfg, pool).await.unwrap())
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn food_text_prefers_the_nutrition_table_and_flags_ai_estimates(pool: PgPool) {
+    food(&pool, "Nasi putih", &[], None).await; // 200 kcal / 100 g in the fixture
+    food(&pool, "Sambal terasi", &["spicy"], None).await;
+    let reply = json!({"items": [
+        {"name": "nasi putih", "grams": 150, "calories": 999, "protein_g": 1, "carbs_g": 1, "fat_g": 1},
+        {"name": "sambal", "grams": 20, "calories": 30},
+        {"name": "Boba brown sugar", "grams": 300, "calories": 350, "protein_g": 3, "carbs_g": 70, "fat_g": 5},
+        {"name": "Hantu", "grams": 100, "calories": 123456}
+    ]})
+    .to_string();
+    let c = client_with_llm(
+        pool,
+        mock_llm(200, format!("Berikut hasilnya: {reply}")).await,
+    )
+    .await;
+    let (tok, _, _) = c.register("ft@x.co").await; // GERD + peanut
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/food-text",
+            &tok,
+            json!({"text": "nasi, sambal, dan boba"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    let items = d["items"].as_array().unwrap();
+    assert_eq!(items.len(), 3, "implausible item dropped");
+    // table wins over the model's own (wrong) numbers
+    assert_eq!(items[0]["source"], "database");
+    assert_eq!(items[0]["matched_food"], "Nasi putih");
+    assert_eq!(items[0]["nutrition"]["calories"], 300);
+    // "sambal" resolves to the table entry "Sambal terasi"; GERD warning comes from the rule engine
+    assert_eq!(items[1]["matched_food"], "Sambal terasi");
+    assert_eq!(items[1]["medical_warnings"][0]["rule_key"], "avoid_spicy");
+    // unknown food: model estimate, flagged, never reported as safe
+    assert_eq!(items[2]["source"], "ai_estimate");
+    assert_eq!(items[2]["nutrition"]["calories"], 350);
+    assert!(items[2]["medical_safe"].is_null());
+    assert_eq!(d["total_nutrition"]["calories"], 300 + 40 + 350);
+    assert_eq!(d["needs_confirmation"], true);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn food_text_failure_modes(pool: PgPool) {
+    // AI disabled (default test config)
+    let off = Client::new(pool.clone()).await;
+    let (tok, _, _) = off.register("fo@x.co").await;
+    let (st, v) = off
+        .post("/api/v1/ai/food-text", &tok, json!({"text": "nasi goreng"}))
+        .await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(v["error"]["code"], "UNAVAILABLE");
+
+    let none = client_with_llm(pool.clone(), mock_llm(200, "{\"items\":[]}".into()).await).await;
+    let (tok, _, _) = none.register("fo2@x.co").await;
+    let (st, v) = none
+        .post("/api/v1/ai/food-text", &tok, json!({"text": "asdfgh"}))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(v["error"]["fields"]["text"].is_string());
+    assert_eq!(
+        none.post("/api/v1/ai/food-text", &tok, json!({"text": "x"}))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    let garbage = client_with_llm(
+        pool.clone(),
+        mock_llm(200, "maaf, saya tidak bisa".into()).await,
+    )
+    .await;
+    let (tok, _, _) = garbage.register("fo3@x.co").await;
+    assert_eq!(
+        garbage
+            .post("/api/v1/ai/food-text", &tok, json!({"text": "nasi goreng"}))
+            .await
+            .0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+
+    let down = client_with_llm(pool, mock_llm(500, "boom".into()).await).await;
+    let (tok, _, _) = down.register("fo4@x.co").await;
+    assert_eq!(
+        down.post("/api/v1/ai/food-text", &tok, json!({"text": "nasi goreng"}))
+            .await
+            .0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn chat_only_returns_menus_from_the_filtered_candidates(pool: PgPool) {
+    let w = world(&pool).await;
+    let rogue = Uuid::now_v7();
+    let reply = json!({
+        "reply": "Coba Nasi Ayam Bakar: tinggi protein dan aman buat maagmu.",
+        "menu_ids": [rogue.to_string(), w.pecel.to_string(), w.ayam.to_string()]
+    })
+    .to_string();
+    let c = client_with_llm(pool, mock_llm(200, reply).await).await;
+    let (tok, _, _) = c.register("ch@x.co").await; // GERD + peanut allergy
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "yang berprotein dong", "lat": A.0, "lng": A.1, "budget_idr": 20000}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    assert_eq!(d["ai_used"], true);
+    assert!(d["reply"].as_str().unwrap().contains("Ayam Bakar"));
+    let items = d["items"].as_array().unwrap();
+    // the invented id and the allergen (peanut) menu never reach the user
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert_eq!(items[0]["menu_id"], w.ayam.to_string());
+    assert_eq!(items[0]["rank"], 1);
+    assert_eq!(items[0]["medical_safe"], true);
+
+    // no location: general answer, no menus; half a location is invalid
+    let (_, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "tips sarapan hemat"}),
+        )
+        .await;
+    assert_eq!(v["data"]["items"].as_array().unwrap().len(), 0);
+    assert_eq!(
+        c.post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "halo", "lat": A.0})
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+    assert_eq!(
+        c.post("/api/v1/ai/chat", &tok, json!({"message": ""}))
+            .await
+            .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn chat_falls_back_to_plain_recommendations_when_the_model_fails(pool: PgPool) {
+    world(&pool).await;
+    let c = client_with_llm(pool, mock_llm(500, "boom".into()).await).await;
+    let (tok, _, _) = c.register("cf@x.co").await;
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "makan apa ya", "lat": A.0, "lng": A.1, "budget_idr": 20000}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["ai_used"], false);
+    let n = v["data"]["items"].as_array().unwrap().len();
+    assert!((1..=3).contains(&n));
+    // without a location there is nothing to fall back to
+    let (st, _) = c
+        .post("/api/v1/ai/chat", &tok, json!({"message": "makan apa ya"}))
+        .await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}

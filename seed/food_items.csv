@@ -1,0 +1,52 @@
+name,tkpi_code,yolo_label,default_portion_g,kcal_per_100g,protein_per_100g,carbs_per_100g,fat_per_100g,tags
+Nasi putih,AR002,nasi_putih,150,175,3.0,39.8,0.3,refined_carb
+Ayam goreng,FP012,ayam_goreng,80,260,26.0,5.0,15.0,fried;high_saturated_fat
+Ayam bakar,FP011,ayam_bakar,90,190,24.0,3.0,9.0,
+Ayam geprek,FP013,ayam_geprek,120,290,22.0,12.0,17.0,fried;spicy
+Ayam suwir,FP014,,40,150,23.0,0.5,6.0,
+Ayam rica-rica,FP015,ayam_rica_rica,90,230,22.0,4.0,14.0,spicy
+Semur daging sapi,FP020,semur_daging,70,220,22.0,6.0,12.0,high_saturated_fat;high_sodium
+Tempe goreng,FP031,tempe_goreng,40,330,19.0,12.0,25.0,fried
+Tempe bacem,FP032,tempe_bacem,50,230,14.0,20.0,10.0,high_sugar
+Orek tempe,FP033,orek_tempe,50,250,13.0,25.0,11.0,fried;high_sugar
+Tahu goreng,FP034,tahu_goreng,50,200,12.0,6.0,15.0,fried
+Telur dadar,FP041,telur_dadar,60,190,11.0,1.5,15.0,fried;contains_egg
+Telur ceplok,FP042,telur_ceplok,55,196,13.0,1.0,15.0,fried;contains_egg
+Telur balado,FP043,telur_balado,70,180,10.0,6.0,13.0,fried;spicy;contains_egg
+Telur rebus,FP044,telur_rebus,55,155,13.0,1.1,10.6,contains_egg
+Ikan lele goreng,FP051,ikan_lele_goreng,90,240,18.0,4.0,17.0,fried;contains_seafood
+Ikan nila goreng,FP052,ikan_nila_goreng,100,220,20.0,3.0,14.0,fried;contains_seafood
+Udang goreng tepung,FP053,udang_goreng,60,230,18.0,12.0,12.0,fried;contains_seafood;high_purine
+Cumi goreng tepung,FP054,cumi_goreng,60,240,16.0,14.0,13.0,fried;contains_seafood;high_purine
+Tumis kangkung,VG001,tumis_kangkung,80,70,2.5,5.0,4.5,
+Tumis buncis,VG002,tumis_buncis,80,65,2.0,7.0,3.5,
+Terong balado,VG003,terong_balado,80,110,1.5,9.0,8.0,fried;spicy
+Sayur asem,VG010,sayur_asem,150,35,1.5,7.0,0.5,acidic
+Sayur lodeh,VG011,sayur_lodeh,150,90,2.0,6.0,6.5,high_saturated_fat
+Sayur bayam bening,VG012,,150,25,2.0,3.0,0.4,
+Sayuran rebus (lalap),VG013,sayur_rebus,60,35,2.5,6.0,0.5,
+Sambal terasi,SB001,sambal_terasi,15,65,2.0,8.0,3.0,spicy;high_sodium
+Sambal bawang,SB002,sambal_bawang,15,90,1.5,6.0,7.0,spicy
+Sambal pecel kacang,SB003,sambal_pecel,40,340,14.0,22.0,22.0,contains_peanut;spicy
+Kacang tanah goreng,NT001,kacang_tanah,20,560,26.0,20.0,46.0,contains_peanut;fried
+Perkedel kentang,SN001,perkedel,50,195,4.0,20.0,11.0,fried;contains_egg
+Bakwan goreng,SN002,bakwan,50,260,4.0,28.0,15.0,fried
+Pisang goreng,SN003,pisang_goreng,50,210,1.5,33.0,8.0,fried;high_sugar
+Kerupuk putih,SN004,kerupuk,10,400,4.0,70.0,12.0,fried;high_sodium
+Kuah soto,SP001,kuah_soto,200,35,2.5,2.0,1.8,high_sodium
+Bakso sapi,SP002,bakso,100,190,11.0,14.0,10.0,high_sodium
+Mie instan matang,CR010,mie_instan,200,180,4.0,27.0,6.5,refined_carb;high_sodium
+Mie kuning rebus,CR011,,100,125,3.5,23.0,2.0,refined_carb
+Bihun goreng,CR012,bihun_goreng,100,190,3.0,30.0,6.0,refined_carb
+Bubur nasi,CR003,,250,50,1.0,11.0,0.2,refined_carb
+Lontong,CR004,,100,107,2.0,24.0,0.2,refined_carb
+Hati ayam bumbu,FP061,hati_ayam,50,200,22.0,4.0,11.0,high_purine
+Usus ayam goreng,FP062,usus_ayam,40,280,15.0,4.0,23.0,fried;high_purine;high_saturated_fat
+Es teh manis,DR001,es_teh_manis,250,33,0.0,8.5,0.0,high_sugar
+Teh tawar,DR002,teh_tawar,250,1,0.0,0.2,0.0,
+Jeruk hangat,DR003,jeruk_hangat,250,40,0.5,9.5,0.1,acidic;high_sugar
+Susu UHT,DR004,,200,62,3.2,4.3,3.5,contains_milk
+Roti tawar,CR020,roti_tawar,50,265,8.0,50.0,3.5,refined_carb
+Pisang ambon,FR001,pisang,100,99,1.2,25.8,0.2,
+Oatmeal instan,CR030,,40,380,13.0,67.0,7.0,
+Selai kacang,NT002,,20,590,25.0,20.0,50.0,contains_peanut

@@ -1,0 +1,31 @@
+name,type,lat,lng,address,open_from,open_to,verified
+Warteg Bahari Mas,warteg,-6.981881,110.409824,"Jl. Pemuda No. 12, Semarang",07:00,21:00,true
+Warung Makan Bu Siti,warung_makan,-6.983366,110.41034,"Jl. Pandanaran No. 45, Semarang",07:00,21:00,true
+Penyetan Cak Eko,penyetan,-6.984357,110.408619,"Jl. Gajah Mada No. 8, Semarang",10:00,22:00,true
+Warteg Sederhana Barokah,warteg,-6.980883,110.407359,"Jl. Dr. Cipto No. 21, Semarang",06:00,21:00,true
+Katering Dapur Ibu Rini,katering,-6.982001,110.412152,"Jl. Mugas Dalam No. 5, Semarang",06:00,17:00,true
+Soto & Bakso Pak Jono,lainnya,-6.983606,110.406238,"Jl. Imam Bonjol No. 33, Semarang",07:00,21:00,false
+Ayam Geprek Mbak Dewi,penyetan,-6.985877,110.410538,"Jl. Menteri Supeno No. 9, Semarang",10:00,22:00,true
+Warung Nasi Pecel Bu Yati,warung_makan,-6.978769,110.408293,"Jl. Dr. Wahidin No. 17, Semarang",06:00,14:00,false
+Warteg Kharisma Bahari,warteg,-6.978533,110.410755,"Jl. Pemuda No. 74, Semarang",07:00,22:00,true
+Lalapan Lele Mas Bowo,penyetan,-6.981736,110.404933,"Jl. Veteran No. 3, Semarang",10:00,22:00,false
+Warteg Mulyo Rejo,warteg,-6.984221,110.414062,"Jl. Sultan Agung No. 52, Semarang",07:00,21:00,true
+Seafood Pak Slamet,lainnya,-6.986196,110.404863,"Jl. Pierre Tendean No. 14, Semarang",10:00,22:00,false
+Penyetan Sambal Bledek,penyetan,-6.976899,110.406042,"Jl. Singosari No. 26, Semarang",10:00,22:00,true
+Warteg Maju Jaya,warteg,-6.978907,110.41557,"Jl. Pahlawan No. 61, Semarang",07:00,21:00,true
+Katering Sehat Kos-kosan,katering,-6.990375,110.409994,"Jl. Kaligarang No. 7, Semarang",06:00,18:00,false
+Warung Makan Mbak Lastri,warung_makan,-6.97955,110.401136,"Jl. Ki Mangunsarkoro No. 19, Semarang",07:00,21:00,false
+Warung Nasi Rames Bu Narti,warung_makan,-6.973193,110.41012,"Jl. Thamrin No. 38, Semarang",06:00,21:00,true
+Warteg Tiga Saudara,warteg,-6.990742,110.415114,"Jl. Dr. Sutomo No. 90, Semarang",07:00,22:00,true
+Ayam Penyet Pak Gun,penyetan,-6.984372,110.398605,"Jl. Menteri Supeno No. 41, Semarang",10:00,22:00,false
+Bakso Solo Pak Hardi,lainnya,-6.98351,110.42093,"Jl. Diponegoro No. 29, Semarang",09:00,21:00,true
+Warung Makan Sederhana Rasa,warung_makan,-6.994149,110.405028,"Jl. Barito No. 11, Semarang",07:00,21:00,false
+Warteg Ibu Kota,warteg,-6.972453,110.400807,"Jl. Pamularsih No. 66, Semarang",07:00,21:00,false
+Warteg Pojok Kampus,warteg,-6.990641,110.421013,"Jl. Rejosari No. 4, Semarang",07:00,21:00,true
+Penyetan Bu Rini,penyetan,-6.990136,110.395976,"Jl. Mataram No. 83, Semarang",10:00,22:00,false
+Katering Rumahan Bu Tuti,katering,-6.966621,110.413587,"Jl. Gajahmungkur No. 16, Semarang",06:00,17:00,false
+Warung Makan Bu Endang,warung_makan,-6.973741,110.394016,"Jl. Sriwijaya No. 58, Semarang",06:00,14:00,false
+Warteg Sumber Rejeki,warteg,-6.976109,110.426989,"Jl. Pandanaran No. 130, Semarang",07:00,21:00,false
+Kedai Tahu Tempe Pak Min,lainnya,-7.002098,110.407573,"Jl. Teuku Umar No. 25, Semarang",08:00,21:00,false
+Lalapan Sambal Mantap,penyetan,-6.962153,110.405685,"Jl. Veteran No. 112, Semarang",10:00,22:00,false
+Warung Makan Bu Hesti,warung_makan,-6.986291,110.430958,"Jl. MT Haryono No. 77, Semarang",07:00,21:00,false

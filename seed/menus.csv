@@ -1,0 +1,98 @@
+vendor_name,name,price_idr,available
+Warteg Bahari Mas,Nasi Ayam Goreng + Sayur,15500,true
+Warteg Bahari Mas,Nasi Telur Dadar + Tumis Buncis,10500,true
+Warteg Bahari Mas,Nasi Orek Tempe + Tahu + Sayur,8500,true
+Warteg Bahari Mas,Nasi Telur Balado + Sayur Lodeh,12500,false
+Warteg Bahari Mas,Nasi Sayur Asem + Tempe + Tahu,9500,true
+Warteg Bahari Mas,Es Teh Manis,5000,true
+Warung Makan Bu Siti,Nasi Ayam Goreng + Sayur,16500,true
+Warung Makan Bu Siti,Nasi Ayam Bakar + Lalap,17500,true
+Warung Makan Bu Siti,Nasi Lele Goreng + Sambal,15500,true
+Warung Makan Bu Siti,Teh Tawar Hangat,5000,true
+Penyetan Cak Eko,Ayam Penyet + Tempe + Lalap,19500,true
+Penyetan Cak Eko,Ayam Geprek + Nasi,16500,true
+Penyetan Cak Eko,Lele Penyet + Lalap,17500,true
+Penyetan Cak Eko,Tempe Tahu Penyet,12500,true
+Penyetan Cak Eko,Es Teh Manis,5000,true
+Warteg Sederhana Barokah,Nasi Telur Dadar + Tumis Buncis,11000,true
+Warteg Sederhana Barokah,Nasi Orek Tempe + Tahu + Sayur,9000,true
+Warteg Sederhana Barokah,Nasi Hati Ayam + Tumis Buncis,12000,true
+Warteg Sederhana Barokah,Nasi Usus Goreng + Sambal Bawang,11000,true
+Katering Dapur Ibu Rini,Paket Katering Ayam Bakar,19000,true
+Katering Dapur Ibu Rini,Paket Katering Ikan Nila,21000,false
+Katering Dapur Ibu Rini,Paket Katering Hemat,13000,true
+Katering Dapur Ibu Rini,Paket Katering Diet Tanpa Goreng,23000,true
+Soto & Bakso Pak Jono,Soto Ayam + Nasi,12500,true
+Soto & Bakso Pak Jono,Bakso Sapi Mie Kuning,13500,true
+Soto & Bakso Pak Jono,Mie Ayam Suwir,12500,true
+Soto & Bakso Pak Jono,Jeruk Hangat,6000,true
+Ayam Geprek Mbak Dewi,Ayam Geprek + Nasi,15500,true
+Ayam Geprek Mbak Dewi,Paket Geprek Hemat,12500,true
+Ayam Geprek Mbak Dewi,Ayam Bakar Sambal Bawang,17500,true
+Ayam Geprek Mbak Dewi,Es Teh Manis,5000,true
+Warung Nasi Pecel Bu Yati,Nasi Pecel + Tempe,12500,true
+Warung Nasi Pecel Bu Yati,Nasi Pecel + Telur Dadar,15500,true
+Warung Nasi Pecel Bu Yati,Bubur Nasi + Ayam Suwir,11500,true
+Warung Nasi Pecel Bu Yati,Lontong Sayur Lodeh + Telur,11500,true
+Warteg Kharisma Bahari,Nasi Ayam Goreng + Sayur,16000,true
+Warteg Kharisma Bahari,Nasi Lele Goreng + Sambal,15000,true
+Warteg Kharisma Bahari,Nasi Telur Balado + Sayur Lodeh,13000,false
+Warteg Kharisma Bahari,Nasi Udang Goreng Tepung + Sayur,20000,true
+Lalapan Lele Mas Bowo,Lele Penyet + Lalap,17000,true
+Lalapan Lele Mas Bowo,Nila Penyet + Lalap,20000,true
+Lalapan Lele Mas Bowo,Teh Tawar Hangat,5000,true
+Warteg Mulyo Rejo,Nasi Ayam Goreng + Sayur,15500,true
+Warteg Mulyo Rejo,Nasi Telur Dadar + Tumis Buncis,10500,true
+Warteg Mulyo Rejo,Nasi Sayur Asem + Tempe + Tahu,9500,true
+Seafood Pak Slamet,Nasi Udang Goreng Tepung + Sayur,20500,true
+Seafood Pak Slamet,Nasi Cumi Goreng + Sayur,22500,true
+Seafood Pak Slamet,Nasi Ikan Nila Goreng + Lalap,19500,true
+Penyetan Sambal Bledek,Ayam Penyet + Tempe + Lalap,19500,true
+Penyetan Sambal Bledek,Ayam Geprek + Nasi,16500,true
+Penyetan Sambal Bledek,Ayam Bakar Sambal Bawang,18500,true
+Warteg Maju Jaya,Nasi Ayam Bakar + Lalap,17000,true
+Warteg Maju Jaya,Nasi Orek Tempe + Tahu + Sayur,9000,true
+Warteg Maju Jaya,Nasi Hati Ayam + Tumis Buncis,12000,true
+Katering Sehat Kos-kosan,Paket Katering Hemat,13000,false
+Katering Sehat Kos-kosan,Paket Katering Diet Tanpa Goreng,23000,true
+Katering Sehat Kos-kosan,Paket Katering Semur Daging,25000,true
+Warung Makan Mbak Lastri,Nasi Telur Balado + Sayur Lodeh,12500,true
+Warung Makan Mbak Lastri,Nasi Usus Goreng + Sambal Bawang,10500,true
+Warung Nasi Rames Bu Narti,Nasi Ayam Goreng + Sayur,16500,true
+Warung Nasi Rames Bu Narti,Nasi Semur Daging + Sayur,20500,true
+Warung Nasi Rames Bu Narti,Nasi Rames Komplit,15500,true
+Warteg Tiga Saudara,Nasi Telur Dadar + Tumis Buncis,12500,true
+Warteg Tiga Saudara,Nasi Sayur Asem + Tempe + Tahu,11500,true
+Warteg Tiga Saudara,Nasi Perkedel + Telur Rebus,11500,true
+Ayam Penyet Pak Gun,Ayam Penyet + Tempe + Lalap,18000,true
+Ayam Penyet Pak Gun,Nila Penyet + Lalap,19000,true
+Bakso Solo Pak Hardi,Bakso Sapi Mie Kuning,15000,true
+Bakso Solo Pak Hardi,Mie Ayam Suwir,14000,true
+Bakso Solo Pak Hardi,Jeruk Hangat,6000,true
+Warung Makan Sederhana Rasa,Nasi Ayam Goreng + Sayur,15500,true
+Warung Makan Sederhana Rasa,Nasi Lele Goreng + Sambal,14500,false
+Warung Makan Sederhana Rasa,Nasi Hati Ayam + Tumis Buncis,11500,true
+Warteg Ibu Kota,Nasi Ayam Bakar + Lalap,17500,true
+Warteg Ibu Kota,Nasi Telur Dadar + Tumis Buncis,11500,true
+Warteg Ibu Kota,Nasi Tempe Bacem + Sayur Lodeh,9500,true
+Warteg Pojok Kampus,Nasi Telur Dadar + Tumis Buncis,12500,true
+Warteg Pojok Kampus,Nasi Orek Tempe + Tahu + Sayur,10500,true
+Penyetan Bu Rini,Ayam Penyet + Tempe + Lalap,18000,true
+Penyetan Bu Rini,Tempe Tahu Penyet,11000,true
+Penyetan Bu Rini,Telur Penyet + Tahu,12000,true
+Katering Rumahan Bu Tuti,Paket Katering Ayam Bakar,19000,true
+Katering Rumahan Bu Tuti,Paket Katering Hemat,13000,true
+Katering Rumahan Bu Tuti,Paket Katering Nabati,15000,true
+Warung Makan Bu Endang,Bubur Nasi + Ayam Suwir,9500,true
+Warung Makan Bu Endang,Lontong Sayur Lodeh + Telur,9500,true
+Warteg Sumber Rejeki,Nasi Ayam Goreng + Sayur,16500,true
+Warteg Sumber Rejeki,Nasi Telur Balado + Sayur Lodeh,13500,true
+Warteg Sumber Rejeki,Nasi Usus Goreng + Sambal Bawang,11500,false
+Kedai Tahu Tempe Pak Min,Tempe Tahu Penyet,12500,true
+Kedai Tahu Tempe Pak Min,Gorengan Campur,7500,true
+Kedai Tahu Tempe Pak Min,Nasi Sayur Asem + Tempe + Tahu,11500,true
+Lalapan Sambal Mantap,Lele Penyet + Lalap,16000,true
+Lalapan Sambal Mantap,Ayam Bakar Sambal Bawang,17000,true
+Lalapan Sambal Mantap,Paket Geprek Hemat,12000,true
+Warung Makan Bu Hesti,Mie Instan Goreng + Telur,13000,true
+Warung Makan Bu Hesti,Nasi Pecel + Tempe,12000,true

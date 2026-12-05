@@ -1,0 +1,15 @@
+[Unit]
+Description=Cloudflare Tunnel for the Asupin API (asupinbe.nawf.dev)
+After=network-online.target asupin-api.service
+Wants=network-online.target
+
+[Service]
+User=asupin
+Group=asupin
+# remotely-managed tunnel: the token lives in a root:asupin 0640 file, ingress is managed in Cloudflare
+ExecStart=/usr/local/bin/cloudflared --no-autoupdate tunnel run --token-file /etc/asupin/cloudflared.token
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

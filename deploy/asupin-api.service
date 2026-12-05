@@ -1,0 +1,24 @@
+[Unit]
+Description=Asupin API
+After=network-online.target postgresql.service
+Wants=network-online.target
+Requires=postgresql.service
+
+[Service]
+User=asupin
+Group=asupin
+WorkingDirectory=/opt/asupin
+EnvironmentFile=/etc/asupin/asupin.env
+ExecStart=/opt/asupin/bin/api
+Restart=always
+RestartSec=3
+# sandboxing: the API only needs its scan directory writable
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/asupin
+MemoryMax=512M
+
+[Install]
+WantedBy=multi-user.target

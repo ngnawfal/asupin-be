@@ -1,0 +1,21 @@
+[package]
+name = "domain"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+serde_json = "1"
+utoipa = { version = "6", optional = true }
+good_lp = { version = "1", default-features = false, features = ["microlp"] }
+
+[features]
+# derive `utoipa::ToSchema` on API-facing enums
+openapi = ["dep:utoipa"]
+
+[dev-dependencies]
+approx = "0.5"
+proptest = "1"

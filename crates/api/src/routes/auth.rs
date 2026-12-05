@@ -1,0 +1,406 @@
+//! Register / login / Google / refresh / logout (SCR-01).
+
+use std::collections::BTreeSet;
+
+use axum::{extract::State, http::StatusCode};
+use chrono::{Duration, NaiveDate, Utc};
+use domain::{
+    medical::active_rule_keys,
+    nutrition::{Activity, Gender, Goal},
+};
+use serde::{Deserialize, Serialize};
+use utoipa::ToSchema;
+use utoipa_axum::{router::OpenApiRouter, routes};
+use uuid::Uuid;
+use validator::Validate;
+
+use crate::{
+    auth::{google::GoogleClaims, password, tokens},
+    client_ip::ClientIp,
+    ctx::{build_profile_write, DEFAULT_TZ},
+    error::AppError,
+    response::{created, ok, ApiResponse, ApiResult, ApiResultStatus},
+    state::AppState,
+    validation::ValidatedJson,
+};
+use db::users::{NewAccount, RegisterError};
+
+pub fn router() -> OpenApiRouter<AppState> {
+    OpenApiRouter::new()
+        .routes(routes!(register))
+        .routes(routes!(login))
+        .routes(routes!(google_login))
+        .routes(routes!(refresh))
+        .routes(routes!(logout))
+}
+
+// ---- DTOs ------------------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct RegisterRequest {
+    #[validate(length(min = 1, max = 100, message = "wajib diisi (maks 100 karakter)"))]
+    #[schema(example = "Nawfal")]
+    pub name: String,
+    #[validate(email(message = "format email tidak valid"), length(max = 254))]
+    #[schema(example = "nawfal@example.com")]
+    pub email: String,
+    #[validate(length(min = 8, max = 128, message = "minimal 8 karakter"))]
+    #[schema(example = "rahasia123")]
+    pub password: String,
+    /// `YYYY-MM-DD`
+    #[schema(example = "2005-03-14")]
+    pub birth_date: NaiveDate,
+    #[schema(example = 170)]
+    pub height_cm: f64,
+    #[schema(example = 65)]
+    pub weight_kg: f64,
+    pub gender: Gender,
+    /// Code from `/meta/register-options`.
+    pub activity_level: Activity,
+    #[serde(default)]
+    #[schema(example = json!(["gerd"]))]
+    pub medical_conditions: Vec<String>,
+    #[serde(default)]
+    #[schema(example = json!(["peanut"]))]
+    pub allergies: Vec<String>,
+    /// Free text; stored only, never processed.
+    #[validate(length(max = 500, message = "maks 500 karakter"))]
+    #[schema(example = "sering pusing kalau telat makan")]
+    pub other_conditions_note: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct LoginRequest {
+    #[validate(email(message = "format email tidak valid"))]
+    pub email: String,
+    #[validate(length(min = 1, message = "wajib diisi"))]
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct GoogleLoginRequest {
+    #[validate(length(min = 1, message = "wajib diisi"))]
+    pub id_token: String,
+}
+
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct RefreshRequest {
+    #[validate(length(min = 1, message = "wajib diisi"))]
+    pub refresh_token: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct UserDto {
+    pub id: Uuid,
+    pub name: Option<String>,
+    pub email: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct MacrosDto {
+    pub carbs_g: i32,
+    pub protein_g: i32,
+    pub fat_g: i32,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct NutritionTargetsDto {
+    #[schema(example = 1613)]
+    pub bmr_kcal: i32,
+    #[schema(example = 2217)]
+    pub tdee_kcal: i32,
+    #[schema(example = 2217)]
+    pub target_kcal: i32,
+    pub target_macros: MacrosDto,
+}
+
+impl From<&db::profile::Profile> for NutritionTargetsDto {
+    fn from(p: &db::profile::Profile) -> Self {
+        Self {
+            bmr_kcal: p.bmr_kcal,
+            tdee_kcal: p.tdee_kcal,
+            target_kcal: p.target_kcal,
+            target_macros: MacrosDto {
+                carbs_g: p.target_carbs_g,
+                protein_g: p.target_protein_g,
+                fat_g: p.target_fat_g,
+            },
+        }
+    }
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct AuthData {
+    pub access_token: String,
+    pub refresh_token: String,
+    /// Access-token lifetime in seconds.
+    #[schema(example = 900)]
+    pub expires_in: i64,
+    pub user: UserDto,
+    /// `null` when the account has no nutrition profile yet (call `/profile/nutri-setup`).
+    pub nutrition_targets: Option<NutritionTargetsDto>,
+    #[schema(example = json!(["avoid_spicy", "avoid_high_acid", "exclude_peanut"]))]
+    pub medical_guard_rules: Vec<String>,
+    /// Remark such as the under-18 cutting limit.
+    pub notice: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct TokenData {
+    pub access_token: String,
+    pub refresh_token: String,
+    pub expires_in: i64,
+}
+
+// ---- helpers ---------------------------------------------------------------------------------
+
+async fn issue_tokens(state: &AppState, user_id: Uuid) -> Result<TokenData, AppError> {
+    let access_token = state.jwt.issue_access(user_id)?;
+    let (refresh_token, hash) = tokens::generate();
+    let expires = Utc::now() + Duration::days(state.config.jwt_refresh_ttl_days);
+    db::users::insert_refresh_token(&state.db, user_id, &hash, expires).await?;
+    Ok(TokenData {
+        access_token,
+        refresh_token,
+        expires_in: state.jwt.access_ttl_secs(),
+    })
+}
+
+fn dedup(mut v: Vec<String>) -> Vec<String> {
+    v.iter_mut().for_each(|s| *s = s.trim().to_lowercase());
+    v.into_iter().collect::<BTreeSet<_>>().into_iter().collect()
+}
+
+async fn session_for(
+    state: &AppState,
+    user: &db::users::UserRow,
+    notice: Option<String>,
+) -> Result<AuthData, AppError> {
+    let t = issue_tokens(state, user.id).await?;
+    let profile = db::profile::get_profile(&state.db, user.id).await?;
+    let medical = db::profile::get_medical(&state.db, user.id).await?;
+    Ok(AuthData {
+        access_token: t.access_token,
+        refresh_token: t.refresh_token,
+        expires_in: t.expires_in,
+        user: UserDto {
+            id: user.id,
+            name: user.display_name.clone(),
+            email: user.email.clone(),
+        },
+        nutrition_targets: profile.as_ref().map(NutritionTargetsDto::from),
+        medical_guard_rules: active_rule_keys(&state.rules(), &medical),
+        notice,
+    })
+}
+
+/// `/auth/*`: 10 requests/minute/IP (plan §12).
+fn limit_auth(state: &AppState, ip: &ClientIp) -> Result<(), AppError> {
+    state.limiter.check(
+        &format!("auth:{}", ip.0),
+        state.config.auth_rate_limit_per_min,
+        std::time::Duration::from_secs(60),
+    )
+}
+
+// ---- handlers --------------------------------------------------------------------------------
+
+/// Register in one step: account + body profile + medical history (single DB transaction).
+#[utoipa::path(
+    post, path = "/auth/register", tag = "auth",
+    request_body = RegisterRequest,
+    responses(
+        (status = 201, description = "Account created", body = ApiResponse<AuthData>),
+        (status = 409, description = "Email already registered", body = crate::error::ErrorBody),
+        (status = 422, description = "Validation error", body = crate::error::ErrorBody),
+    )
+)]
+async fn register(
+    State(state): State<AppState>,
+    ip: ClientIp,
+    ValidatedJson(req): ValidatedJson<RegisterRequest>,
+) -> ApiResultStatus<AuthData> {
+    limit_auth(&state, &ip)?;
+    let conditions = dedup(req.medical_conditions.clone());
+    let allergies = dedup(req.allergies.clone());
+    let mut errs: Vec<(String, String)> = Vec::new();
+    let bad_c = db::reference::unknown_conditions(&state.db, &conditions).await?;
+    if !bad_c.is_empty() {
+        errs.push((
+            "medical_conditions".into(),
+            format!("kode tidak dikenal: {}", bad_c.join(", ")),
+        ));
+    }
+    let bad_a = db::reference::unknown_allergens(&state.db, &allergies).await?;
+    if !bad_a.is_empty() {
+        errs.push((
+            "allergies".into(),
+            format!("kode tidak dikenal: {}", bad_a.join(", ")),
+        ));
+    }
+
+    let today = Utc::now().with_timezone(&DEFAULT_TZ).date_naive();
+    let built = build_profile_write(
+        req.height_cm,
+        req.weight_kg,
+        req.birth_date,
+        req.gender,
+        req.activity_level,
+        Goal::Maintain,
+        db::DEFAULT_DAILY_BUDGET_IDR,
+        req.other_conditions_note
+            .clone()
+            .filter(|n| !n.trim().is_empty()),
+        today,
+    );
+    let (write, notice) = match built {
+        Ok(v) => v,
+        Err(AppError::Validation(mut f)) => {
+            f.extend(errs);
+            return Err(AppError::Validation(f));
+        }
+        Err(e) => return Err(e),
+    };
+    if let Some(e) = AppError::fields(errs) {
+        return Err(e);
+    }
+
+    let id = db::new_id();
+    let account = NewAccount {
+        id,
+        email: req.email.trim().to_lowercase(),
+        password_hash: Some(password::hash(req.password).await?),
+        google_sub: None,
+        display_name: Some(req.name.trim().to_string()),
+    };
+    match db::users::register(&state.db, &account, &write, &conditions, &allergies).await {
+        Ok(()) => {}
+        Err(RegisterError::EmailTaken) => {
+            return Err(AppError::Conflict("Email sudah terdaftar".into()));
+        }
+        Err(RegisterError::Db(e)) => return Err(e.into()),
+    }
+    let user = db::users::find_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+    created(session_for(&state, &user, notice).await?)
+}
+
+/// Email + password login.
+#[utoipa::path(
+    post, path = "/auth/login", tag = "auth",
+    request_body = LoginRequest,
+    responses(
+        (status = 200, description = "Logged in", body = ApiResponse<AuthData>),
+        (status = 401, description = "Wrong credentials", body = crate::error::ErrorBody),
+    )
+)]
+async fn login(
+    State(state): State<AppState>,
+    ip: ClientIp,
+    ValidatedJson(req): ValidatedJson<LoginRequest>,
+) -> ApiResult<AuthData> {
+    limit_auth(&state, &ip)?;
+    let user = db::users::find_by_email(&state.db, req.email.trim()).await?;
+    let user = match user {
+        Some(u) if u.password_hash.is_some() => {
+            let hash = u.password_hash.clone().unwrap_or_default();
+            if !password::verify(req.password, hash).await? {
+                return Err(AppError::Unauthorized);
+            }
+            u
+        }
+        _ => {
+            password::dummy_verify(req.password).await;
+            return Err(AppError::Unauthorized);
+        }
+    };
+    ok(session_for(&state, &user, None).await?)
+}
+
+/// Sign in (or up) with a Google ID token.
+#[utoipa::path(
+    post, path = "/auth/google", tag = "auth",
+    request_body = GoogleLoginRequest,
+    responses(
+        (status = 200, description = "Logged in", body = ApiResponse<AuthData>),
+        (status = 401, description = "Invalid Google token", body = crate::error::ErrorBody),
+    )
+)]
+async fn google_login(
+    State(state): State<AppState>,
+    ip: ClientIp,
+    ValidatedJson(req): ValidatedJson<GoogleLoginRequest>,
+) -> ApiResult<AuthData> {
+    limit_auth(&state, &ip)?;
+    let GoogleClaims {
+        sub, email, name, ..
+    } = state.google.verify(&req.id_token).await?;
+    let email = email.unwrap_or_default().to_lowercase();
+    let user = if let Some(u) = db::users::find_by_google_sub(&state.db, &sub).await? {
+        u
+    } else if let Some(u) = db::users::find_by_email(&state.db, &email).await? {
+        // Verified Google email matches an existing account: link it.
+        db::users::link_google(&state.db, u.id, &sub).await?;
+        u
+    } else {
+        let id = db::new_id();
+        db::users::create_account(
+            &state.db,
+            &NewAccount {
+                id,
+                email,
+                password_hash: None,
+                google_sub: Some(sub),
+                display_name: name,
+            },
+        )
+        .await
+        .map_err(|e| match e {
+            RegisterError::EmailTaken => AppError::Conflict("Email sudah terdaftar".into()),
+            RegisterError::Db(e) => e.into(),
+        })?;
+        db::users::find_by_id(&state.db, id)
+            .await?
+            .ok_or(AppError::Unauthorized)?
+    };
+    ok(session_for(&state, &user, None).await?)
+}
+
+/// Rotates a refresh token (single use) and returns a new token pair.
+#[utoipa::path(
+    post, path = "/auth/refresh", tag = "auth",
+    request_body = RefreshRequest,
+    responses(
+        (status = 200, description = "New tokens", body = ApiResponse<TokenData>),
+        (status = 401, description = "Unknown, used or expired refresh token", body = crate::error::ErrorBody),
+    )
+)]
+async fn refresh(
+    State(state): State<AppState>,
+    ip: ClientIp,
+    ValidatedJson(req): ValidatedJson<RefreshRequest>,
+) -> ApiResult<TokenData> {
+    limit_auth(&state, &ip)?;
+    let hash = tokens::hash(&req.refresh_token);
+    let user_id = db::users::consume_refresh_token(&state.db, &hash)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+    ok(issue_tokens(&state, user_id).await?)
+}
+
+/// Revokes a refresh token. Idempotent.
+#[utoipa::path(
+    post, path = "/auth/logout", tag = "auth",
+    request_body = RefreshRequest,
+    responses((status = 204, description = "Logged out"))
+)]
+async fn logout(
+    State(state): State<AppState>,
+    ip: ClientIp,
+    ValidatedJson(req): ValidatedJson<RefreshRequest>,
+) -> Result<StatusCode, AppError> {
+    limit_auth(&state, &ip)?;
+    db::users::revoke_refresh_token(&state.db, &tokens::hash(&req.refresh_token)).await?;
+    Ok(StatusCode::NO_CONTENT)
+}

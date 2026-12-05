@@ -1,0 +1,25 @@
+[package]
+name = "vision"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "rustls-tls"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
+thiserror = "2"
+ort = { version = "=2.0.0-rc.15", optional = true, features = ["load-dynamic"] }
+
+[features]
+default = []
+# ONNX Runtime backed detector (downloads native binaries at build time).
+onnx = ["dep:ort"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "net", "io-util", "macros"] }
+approx = "0.5"

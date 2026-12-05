@@ -1,0 +1,28 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env: { POSTGRES_USER: asupin, POSTGRES_PASSWORD: asupin, POSTGRES_DB: asupin }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U asupin" --health-interval 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://asupin:asupin@localhost:5432/asupin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: Export OpenAPI
+        run: cargo run -p api --bin export_openapi > docs/openapi.json
+      - uses: actions/upload-artifact@v4
+        with: { name: openapi, path: docs/openapi.json }

@@ -60,9 +60,11 @@ pub struct WeeklyReport {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WellbeingComponents {
-    /// % of elapsed days with at least two meals logged.
-    pub regularity: i32,
-    pub nutrition: i32,
+    /// % of finished days (since your first activity this week) with at least two meals;
+    /// `null` until a day has finished or today already has two meals.
+    pub regularity: Option<i32>,
+    /// `null` until a day has finished.
+    pub nutrition: Option<i32>,
     pub budget: i32,
     /// `null` without mood check-ins this week.
     pub mood: Option<i32>,
@@ -70,7 +72,7 @@ pub struct WellbeingComponents {
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct WellbeingDto {
-    /// 0–100; `null` when nothing was logged or checked in yet this week.
+    /// 0–100; `null` until there is enough data (a finished day, or two meals today).
     pub score: Option<i32>,
     /// `seimbang` (≥ 75) | `cukup` (50–74) | `perlu_perhatian` (< 50).
     pub level: Option<&'static str>,

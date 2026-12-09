@@ -6861,8 +6861,6 @@
       "WellbeingComponents": {
         "type": "object",
         "required": [
-          "regularity",
-          "nutrition",
           "budget"
         ],
         "properties": {
@@ -6879,13 +6877,20 @@
             "description": "`null` without mood check-ins this week."
           },
           "nutrition": {
-            "type": "integer",
-            "format": "int32"
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null` until a day has finished."
           },
           "regularity": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "format": "int32",
-            "description": "% of elapsed days with at least two meals logged."
+            "description": "% of finished days (since your first activity this week) with at least two meals;\n`null` until a day has finished or today already has two meals."
           }
         }
       },
@@ -6940,7 +6945,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "0–100; `null` when nothing was logged or checked in yet this week."
+            "description": "0–100; `null` until there is enough data (a finished day, or two meals today)."
           }
         }
       }

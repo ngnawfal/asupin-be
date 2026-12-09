@@ -21,10 +21,13 @@ pub struct MoodDay {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Components {
-    /// % of elapsed days with at least two meals logged (skipping meals is what triggers gastritis).
-    pub regularity: i32,
+    /// % of days since the first activity this week with at least two meals logged (skipping
+    /// meals is what triggers gastritis).
+    /// `None` until a day has finished (or today already has two meals).
+    pub regularity: Option<i32>,
     /// How close the average calories and protein are to target (0–100).
-    pub nutrition: i32,
+    /// `None` until a day has finished.
+    pub nutrition: Option<i32>,
     /// 100 while within the weekly budget, falling as spending exceeds it.
     pub budget: i32,
     /// Mean mood mapped to 0–100; `None` without check-ins.
@@ -33,7 +36,7 @@ pub struct Components {
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Wellbeing {
-    /// 0–100, `None` when nothing was logged or checked in yet this week.
+    /// 0–100, `None` until there is enough data (a finished day, or two meals today).
     pub score: Option<i32>,
     /// `seimbang` (≥ 75), `cukup` (50–74) or `perlu_perhatian` (< 50); `None` with the score.
     pub level: Option<&'static str>,
@@ -53,6 +56,8 @@ const W_MOOD: f64 = 20.0;
 const MIN_DAYS_PER_SIDE: usize = 2;
 /// Mood difference (on the 1–5 scale) that counts as a visible pattern.
 const MOOD_GAP: f64 = 0.7;
+/// A day counts as regular with at least this many logged meals.
+const MIN_MEALS_PER_DAY: u32 = 2;
 
 fn pct(x: f64) -> i32 {
     x.clamp(0.0, 100.0).round() as i32
@@ -68,11 +73,6 @@ pub fn compute(
     weekly_budget_idr: i64,
 ) -> Wellbeing {
     let week_end = week_start + chrono::Duration::days(6);
-    let elapsed = if today < week_start {
-        0.0
-    } else {
-        ((today.min(week_end) - week_start).num_days() + 1) as f64
-    };
     let in_week = |d: NaiveDate| d >= week_start && d <= week_end;
     let logged: Vec<&DayStat> = meals
         .iter()
@@ -80,23 +80,49 @@ pub fn compute(
         .collect();
     let moods: Vec<&MoodDay> = moods.iter().filter(|m| in_week(m.date)).collect();
 
-    let regularity = if elapsed == 0.0 {
-        0
+    // Count days from the user's first activity this week, not from Monday: someone who starts
+    // tracking on Wednesday must not be marked down for Monday and Tuesday.
+    let first_active = logged
+        .iter()
+        .map(|d| d.date)
+        .chain(moods.iter().map(|m| m.date))
+        .min();
+    // Days that are over. Today is still in progress: it counts only once it already qualifies,
+    // so a lunch-time snapshot ("1 meal, 27 % of the calories") is never scored as a failure.
+    let finished_end = if today > week_end {
+        week_end + chrono::Duration::days(1)
     } else {
-        pct(logged.iter().filter(|d| d.entries >= 2).count() as f64 / elapsed * 100.0)
+        today
     };
+    let entries_on = |d: NaiveDate| logged.iter().find(|l| l.date == d).map_or(0, |l| l.entries);
+    let today_in_week = in_week(today);
+    let today_qualifies = today_in_week && entries_on(today) >= MIN_MEALS_PER_DAY;
 
-    let nutrition = if logged.is_empty() {
-        0
-    } else {
-        let n = logged.len() as f64;
-        let avg_kcal = logged.iter().map(|d| d.calories).sum::<f64>() / n;
-        let avg_protein = logged.iter().map(|d| d.protein_g).sum::<f64>() / n;
+    let regularity = first_active.and_then(|start| {
+        let finished = (finished_end - start).num_days().max(0);
+        let denom = finished + i64::from(today_qualifies);
+        if denom == 0 {
+            return None;
+        }
+        let ok = logged
+            .iter()
+            .filter(|d| d.date >= start && d.date < finished_end && d.entries >= MIN_MEALS_PER_DAY)
+            .count() as i64
+            + i64::from(today_qualifies);
+        Some(pct(ok as f64 / denom as f64 * 100.0))
+    });
+
+    // Nutrition is judged on finished days only (a day's total means little before it ends).
+    let finished_logged: Vec<&&DayStat> = logged.iter().filter(|d| d.date < finished_end).collect();
+    let nutrition = (!finished_logged.is_empty()).then(|| {
+        let n = finished_logged.len() as f64;
+        let avg_kcal = finished_logged.iter().map(|d| d.calories).sum::<f64>() / n;
+        let avg_protein = finished_logged.iter().map(|d| d.protein_g).sum::<f64>() / n;
         // 100 at target, falling 2 points per % away; protein only penalised when short.
         let kcal = 100.0 - ((avg_kcal / target_kcal.max(1.0)) - 1.0).abs() * 200.0;
         let protein = (avg_protein / target_protein_g.max(1.0) * 100.0).min(100.0);
         pct(kcal * 0.6 + protein * 0.4)
-    };
+    });
 
     let spent: i64 = logged.iter().map(|d| d.spent_idr).sum();
     let budget = if weekly_budget_idr <= 0 || spent <= weekly_budget_idr {
@@ -112,16 +138,21 @@ pub fn compute(
         (!stresses.is_empty()).then(|| stresses.iter().sum::<f64>() / stresses.len() as f64);
     let mood_component = avg_mood.map(|m| pct((m - 1.0) / 4.0 * 100.0));
 
-    let has_data = !logged.is_empty() || !moods.is_empty();
-    let (score, level) = if has_data {
-        let mut total = f64::from(regularity) * W_REGULARITY
-            + f64::from(nutrition) * W_NUTRITION
-            + f64::from(budget) * W_BUDGET;
-        let mut weight = W_REGULARITY + W_NUTRITION + W_BUDGET;
-        if let Some(m) = mood_component {
-            total += f64::from(m) * W_MOOD;
-            weight += W_MOOD;
-        }
+    // A score needs at least one behavioural component (regularity or nutrition). Components
+    // without data are left out and the remaining weights are renormalised, so a new user is
+    // never scored on things that have not happened yet.
+    let parts = [
+        (regularity, W_REGULARITY),
+        (nutrition, W_NUTRITION),
+        (Some(budget), W_BUDGET),
+        (mood_component, W_MOOD),
+    ];
+    let behavioural = regularity.is_some() || nutrition.is_some();
+    let (score, level) = if behavioural && !logged.is_empty() {
+        let (total, weight) = parts
+            .iter()
+            .filter_map(|(v, w)| v.map(|v| (f64::from(v) * w, *w)))
+            .fold((0.0, 0.0), |(t, w), (vt, vw)| (t + vt, w + vw));
         let s = (total / weight).round() as i32;
         let level = match s {
             75.. => "seimbang",
@@ -231,7 +262,7 @@ mod tests {
     fn perfect_week_scores_high_and_mood_is_optional() {
         let meals: Vec<_> = (7..=9).map(|x| meal(x, 3, 2000.0)).collect();
         let w = compute(d(7), d(9), &meals, &[], 2000.0, 60.0, 210_000);
-        assert_eq!(w.components.regularity, 100);
+        assert_eq!(w.components.regularity, Some(100));
         assert_eq!(w.components.mood, None);
         assert_eq!(w.score, Some(100));
         assert_eq!(w.level, Some("seimbang"));
@@ -243,7 +274,7 @@ mod tests {
         let moods = vec![mood(7, 1.0), mood(8, 1.0), mood(9, 2.0)];
         let with = compute(d(7), d(9), &meals, &moods, 2000.0, 60.0, 210_000);
         let without = compute(d(7), d(9), &meals, &[], 2000.0, 60.0, 210_000);
-        assert_eq!(with.components.regularity, 67);
+        assert_eq!(with.components.regularity, Some(67));
         assert!(
             with.score < without.score,
             "low mood must pull the score down"
@@ -256,7 +287,7 @@ mod tests {
         let meals: Vec<_> = (7..=9).map(|x| meal(x, 3, 2000.0)).collect();
         let w = compute(d(7), d(9), &meals, &[], 2000.0, 60.0, 50_000); // spent 75k of 50k
         assert_eq!(w.components.budget, 0);
-        assert_eq!(w.components.regularity, 100);
+        assert_eq!(w.components.regularity, Some(100));
     }
 
     #[test]
@@ -279,6 +310,51 @@ mod tests {
         let moods = vec![mood(7, 1.0), mood(8, 2.0), mood(9, 2.0)];
         let w = compute(d(7), d(9), &[], &moods, 2000.0, 60.0, 210_000);
         assert!(w.insights.iter().any(|i| i.contains("119 ekstensi 8")));
+    }
+
+    #[test]
+    fn mood_alone_gives_no_score_but_keeps_the_mood_component() {
+        let w = compute(d(7), d(9), &[], &[mood(9, 2.0)], 2000.0, 60.0, 210_000);
+        assert_eq!(w.score, None);
+        assert_eq!(w.components.mood, Some(25));
+    }
+
+    #[test]
+    fn a_midweek_start_is_not_penalised_for_earlier_days() {
+        // first meals logged on Wednesday the 9th, today is Wednesday
+        let w = compute(
+            d(7),
+            d(9),
+            &[meal(9, 3, 2000.0)],
+            &[],
+            2000.0,
+            60.0,
+            210_000,
+        );
+        assert_eq!(w.components.regularity, Some(100));
+        assert_eq!(w.components.nutrition, None, "today is not finished yet");
+        assert_eq!(w.score, Some(100));
+    }
+
+    #[test]
+    fn a_lunchtime_snapshot_is_not_scored_as_a_failure() {
+        // one small meal so far today, nothing before: no judgement yet
+        let w = compute(d(7), d(9), &[meal(9, 1, 650.0)], &[], 2400.0, 60.0, 210_000);
+        assert_eq!(w.components.regularity, None);
+        assert_eq!(w.components.nutrition, None);
+        assert_eq!(w.score, None);
+        // yesterday finished badly and today is still open: only yesterday is judged
+        let w = compute(
+            d(7),
+            d(9),
+            &[meal(8, 1, 500.0), meal(9, 1, 650.0)],
+            &[],
+            2400.0,
+            60.0,
+            210_000,
+        );
+        assert_eq!(w.components.regularity, Some(0));
+        assert!(w.score.is_some());
     }
 
     #[test]

@@ -1658,10 +1658,10 @@ async fn mock_overpass(body: Value) -> (String, Arc<std::sync::atomic::AtomicUsi
 
 fn osm_fixture() -> Value {
     json!({"elements": [
-        {"type":"node","id":101,"lat":-6.8170,"lon":110.8590,"tags":{"name":"Warung Makan Bu Kus","amenity":"restaurant"}},
-        {"type":"node","id":102,"lat":-6.8160,"lon":110.8575,"tags":{"name":"Soto Kudus Pak No","amenity":"restaurant"}},
-        {"type":"node","id":103,"lat":-6.8180,"lon":110.8600,"tags":{"name":"Ayam Geprek Mantap","amenity":"fast_food"}},
-        {"type":"node","id":104,"lat":-6.8150,"lon":110.8570,"tags":{"name":"KFC Kudus","amenity":"fast_food"}}
+        {"type":"node","id":101,"lat":-6.8170,"lon":110.8590,"tags":{"name":"Warung Makan Bu Kus","amenity":"restaurant","opening_hours":"24/7"}},
+        {"type":"node","id":102,"lat":-6.8160,"lon":110.8575,"tags":{"name":"Soto Kudus Pak No","amenity":"restaurant","opening_hours":"24/7"}},
+        {"type":"node","id":103,"lat":-6.8180,"lon":110.8600,"tags":{"name":"Ayam Geprek Mantap","amenity":"fast_food","opening_hours":"24/7"}},
+        {"type":"node","id":104,"lat":-6.8150,"lon":110.8570,"tags":{"name":"KFC Kudus","amenity":"fast_food","opening_hours":"24/7"}}
     ]})
 }
 
@@ -1830,7 +1830,7 @@ async fn verified_menus_outrank_estimates_and_dense_areas_are_not_fetched(pool: 
     seed_foods_for_templates(&pool).await;
     let w = world(&pool).await; // 2 vendors; min_vendors is 8 so the area still counts as sparse
     let (url, hits) = mock_overpass(json!({"elements": [
-        {"type":"node","id":201,"lat":-6.9826,"lon":110.4094,"tags":{"name":"Warung Estimasi","amenity":"restaurant"}}
+        {"type":"node","id":201,"lat":-6.9826,"lon":110.4094,"tags":{"name":"Warung Estimasi","amenity":"restaurant","opening_hours":"24/7"}}
     ]})).await;
     let c = client_with_osm(pool.clone(), url).await;
     let (tok, _, _) = c.register("rank@x.co").await;
@@ -1853,7 +1853,7 @@ async fn verified_menus_outrank_estimates_and_dense_areas_are_not_fetched(pool: 
         .filter(|i| i["is_estimate"] == false)
         .map(|i| i["rank"].as_i64().unwrap())
         .collect();
-    assert!(!est_rank.is_empty() && !ver_rank.is_empty());
+    assert!(!est_rank.is_empty() && !ver_rank.is_empty(), "{v}");
     let ayam = items
         .iter()
         .find(|i| i["menu_id"] == w.ayam.to_string())
@@ -2082,6 +2082,36 @@ async fn mood_checkins_feed_the_weekly_wellbeing_score_and_stay_private(pool: Pg
     let w = &r["data"]["wellbeing"];
     assert_eq!(w["mood_logged_days"], 1, "{w}");
     assert_eq!(w["components"]["mood"], 75);
+    // a mood check-in alone is not scored (no meals yet: a 0 % would punish a new user)
+    assert!(w["score"].is_null(), "{w}");
+
+    // one meal logged today is still "in progress": no judgement yet, so still no score
+    let (st, _) = c
+        .post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "Nasi telur", "price_idr": 12000,
+                   "nutrition": {"calories": 600, "protein_g": 25, "carbs_g": 80, "fat_g": 18}}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let (_, r) = c.get("/api/v1/reports/weekly", &tok).await;
+    assert!(r["data"]["wellbeing"]["score"].is_null(), "{r}");
+    assert!(r["data"]["wellbeing"]["components"]["regularity"].is_null());
+
+    // a second meal makes today qualify; the score appears and includes the mood component
+    let (st, _) = c
+        .post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "Pisang", "price_idr": 5000,
+                   "nutrition": {"calories": 100, "protein_g": 1, "carbs_g": 25, "fat_g": 0}}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED);
+    let (_, r) = c.get("/api/v1/reports/weekly", &tok).await;
+    let w = &r["data"]["wellbeing"];
+    assert_eq!(w["components"]["regularity"], 100, "{w}");
     assert!(w["score"].is_number(), "{w}");
 
     // another account sees nothing and cannot delete it

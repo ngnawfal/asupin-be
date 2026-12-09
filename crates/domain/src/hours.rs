@@ -15,6 +15,15 @@ fn day_key(w: Weekday) -> &'static str {
     }
 }
 
+/// `HH:MM`, plus `24:00` (end of day), which OSM and `parse_opening_hours("24/7")` use for
+/// places open round the clock and which `%H:%M` rejects.
+fn parse_hm(s: &str) -> Option<NaiveTime> {
+    if s == "24:00" {
+        return NaiveTime::from_hms_nano_opt(23, 59, 59, 999_999_999);
+    }
+    NaiveTime::parse_from_str(s, "%H:%M").ok()
+}
+
 fn ranges_for(hours: &Value, w: Weekday) -> Vec<(NaiveTime, NaiveTime)> {
     hours
         .get(day_key(w))
@@ -24,8 +33,8 @@ fn ranges_for(hours: &Value, w: Weekday) -> Vec<(NaiveTime, NaiveTime)> {
                 .iter()
                 .filter_map(|r| {
                     let r = r.as_array()?;
-                    let from = NaiveTime::parse_from_str(r.first()?.as_str()?, "%H:%M").ok()?;
-                    let to = NaiveTime::parse_from_str(r.get(1)?.as_str()?, "%H:%M").ok()?;
+                    let from = parse_hm(r.first()?.as_str()?)?;
+                    let to = parse_hm(r.get(1)?.as_str()?)?;
                     Some((from, to))
                 })
                 .collect()
@@ -65,6 +74,18 @@ mod tests {
     use super::*;
     use chrono::NaiveDate;
     use serde_json::json;
+
+    #[test]
+    fn round_the_clock_places_are_open_at_every_hour() {
+        // `24/7` as produced by `coverage::parse_opening_hours`
+        let h = json!({"wed": [["00:00", "24:00"]]});
+        let wed = |hh, mm| at(2026, 12, 9, hh, mm);
+        assert!(is_open_at(Some(&h), wed(0, 0)));
+        assert!(is_open_at(Some(&h), wed(12, 30)));
+        assert!(is_open_at(Some(&h), wed(23, 59)));
+        // a day with no ranges is still closed
+        assert!(!is_open_at(Some(&h), at(2026, 12, 10, 12, 0)));
+    }
 
     fn at(y: i32, m: u32, d: u32, h: u32, min: u32) -> NaiveDateTime {
         NaiveDate::from_ymd_opt(y, m, d)

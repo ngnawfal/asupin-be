@@ -17,6 +17,7 @@ pub const DEFAULT_TZ: Tz = chrono_tz::Asia::Jakarta;
 
 pub struct UserCtx {
     pub user_id: Uuid,
+    pub display_name: Option<String>,
     pub tz: Tz,
     pub profile: Profile,
     pub medical: UserMedical,
@@ -142,6 +143,7 @@ pub async fn load_user_ctx(state: &AppState, user_id: Uuid) -> Result<UserCtx, A
     }
     Ok(UserCtx {
         user_id,
+        display_name: user.display_name,
         tz,
         profile,
         medical,

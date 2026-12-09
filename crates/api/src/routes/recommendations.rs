@@ -19,7 +19,7 @@ use super::lokamakan::validate_location;
 use crate::{
     auth::AuthUser,
     ctx::{self, UserCtx},
-    dto::{warnings, NutritionDto, WarningDto, DISCLAIMER},
+    dto::{maps_url, warnings, NutritionDto, WarningDto, DISCLAIMER, OSM_ATTRIBUTION},
     error::AppError,
     guard::MenuTags,
     llm::{LlmCandidate, LlmContext},
@@ -32,6 +32,10 @@ const MIN_BUDGET: i64 = 3_000;
 const MAX_BUDGET: i64 = 500_000;
 const CANDIDATE_LIMIT: i64 = 300;
 const MAX_PER_VENDOR: usize = 2;
+/// Verified menus are preferred over estimated ones with otherwise equal scores.
+const ESTIMATE_PENALTY: f32 = 0.10;
+/// Closed vendors are only used when no open vendor matches; penalize them in scoring.
+const CLOSED_PENALTY: f32 = 0.25;
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -87,6 +91,15 @@ pub struct ContextDto {
 #[derive(Debug, Clone, Serialize, ToSchema)]
 pub struct RecItem {
     pub rank: usize,
+    /// `true` when the vendor was auto-discovered and the menu/price are estimates for its type.
+    pub is_estimate: bool,
+    /// `manual` (our verified data) | `osm` | `csv` | `google` | `grab`.
+    #[schema(example = "manual")]
+    pub data_source: String,
+    /// Present when this restaurant is also linked to GrabFood (real photos, menus, and prices).
+    pub grab_merchant_id: Option<String>,
+    /// Google Maps link to the place (navigation); no API key needed.
+    pub maps_url: String,
     /// 0–1.
     pub score: f32,
     pub menu_id: Uuid,
@@ -99,6 +112,15 @@ pub struct RecItem {
     pub lat: f64,
     pub lng: f64,
     pub is_open_now: bool,
+    /// Real place photo from the Google Maps import, when available.
+    pub photo_url: Option<String>,
+    /// Google Maps rating (0–5) and review count, `null` when the source has none.
+    pub rating: Option<f32>,
+    pub reviews_count: Option<i32>,
+    /// Google Maps category, e.g. `"Warung makan"`.
+    pub category: Option<String>,
+    /// Google Maps price bucket, e.g. `"Rp1–25.000"`.
+    pub price_range: Option<String>,
     pub price_idr: i64,
     pub budget_left_idr: i64,
     pub nutrition: NutritionDto,
@@ -134,10 +156,22 @@ pub struct RecommendationData {
     pub min_price_nearby_idr: Option<i64>,
     /// Set with `home_recipes`.
     pub home_recipes: Vec<RecipeDto>,
+    /// Data attribution, set when results include OpenStreetMap-derived places.
+    pub attribution: Option<&'static str>,
     pub disclaimer: &'static str,
 }
 
 // ---- engine ----------------------------------------------------------------------------------
+
+/// Ranking priority override derived from user intent in `/ai/chat`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum SortIntent {
+    #[default]
+    Default,
+    TopRated,
+    Cheapest,
+    Nearest,
+}
 
 pub struct SearchParams {
     pub budget_idr: i64,
@@ -148,6 +182,14 @@ pub struct SearchParams {
     pub limit: usize,
     /// Persist a `recommendation_requests` row (not for passive dashboard previews).
     pub persist: bool,
+    /// Optional food/vendor keywords extracted from free-text chat; triggers dynamic Google Maps
+    /// discovery for the phrase when needed and prioritizes matching candidates.
+    pub query_terms: Vec<String>,
+    /// Intent-based ranking override (`TopRated`, `Cheapest`, `Nearest`, or `Default`).
+    pub sort: SortIntent,
+    /// Max menus per vendor (defaults to `MAX_PER_VENDOR` when `None`; set to `Some(1)` in chat
+    /// so every card represents a distinct restaurant).
+    pub max_per_vendor: Option<usize>,
 }
 
 struct Scored {
@@ -213,8 +255,23 @@ fn to_item(
             .into_iter()
             .map(String::from),
     );
+    let mut reason = reason;
+    let has_grab = c.grab_merchant_id.is_some();
+    if has_grab {
+        tags.push("GrabFood".to_string());
+        if c.is_estimate {
+            reason.push_str(" Menu & harga dari GrabFood; gizi masih perkiraan.");
+        }
+    } else if c.is_estimate {
+        tags.push("Estimasi".to_string());
+        reason.push_str(" Menu dan harga masih perkiraan, cek ke penjual.");
+    }
     RecItem {
         rank,
+        is_estimate: c.is_estimate,
+        data_source: c.vendor_source.clone(),
+        grab_merchant_id: c.grab_merchant_id.clone(),
+        maps_url: maps_url(c.lat, c.lng, c.vendor_maps_url.as_deref()),
         score: (s.score * 100.0).round() / 100.0,
         menu_id: c.menu_id,
         menu_name: c.menu_name.clone(),
@@ -226,6 +283,11 @@ fn to_item(
         lat: c.lat,
         lng: c.lng,
         is_open_now: is_open_at(c.open_hours.as_ref(), local),
+        photo_url: c.menu_photo.clone().or_else(|| c.vendor_photo.clone()),
+        rating: c.vendor_rating,
+        reviews_count: c.vendor_reviews,
+        category: c.vendor_category.clone(),
+        price_range: c.vendor_price_range.clone(),
         price_idr: c.price_idr,
         budget_left_idr: p.budget_idr - c.price_idr,
         nutrition: NutritionDto::new(c.calories, c.protein_g, c.carbs_g, c.fat_g),
@@ -236,12 +298,61 @@ fn to_item(
     }
 }
 
+fn query_match_count(c: &db::lokamakan::MenuCandidate, terms: &[String]) -> usize {
+    if terms.is_empty() {
+        return 0;
+    }
+    let hay = format!(
+        "{} {} {}",
+        c.menu_name.to_lowercase(),
+        c.vendor_name.to_lowercase(),
+        c.vendor_category.as_deref().unwrap_or("").to_lowercase()
+    );
+    terms.iter().filter(|t| hay.contains(t.as_str())).count()
+}
+
+fn intent_rank_score(
+    c: &db::lokamakan::MenuCandidate,
+    base_score: f32,
+    matches: usize,
+    sort: SortIntent,
+) -> f32 {
+    let base = match sort {
+        SortIntent::Default => base_score,
+        SortIntent::TopRated => {
+            let rating = c.vendor_rating.unwrap_or(0.0);
+            let reviews = c.vendor_reviews.unwrap_or(0).max(0) as f32;
+            if rating > 0.0 {
+                let confidence = (reviews + 1.0).ln().min(6.0) / 6.0;
+                (rating / 5.0) * (0.55 + 0.45 * confidence) + base_score * 0.1
+            } else {
+                base_score * 0.2
+            }
+        }
+        SortIntent::Cheapest => {
+            let cheap = 1.0 - (c.price_idr.clamp(0, 100_000) as f32 / 100_000.0);
+            cheap + base_score * 0.15
+        }
+        SortIntent::Nearest => {
+            let near = 1.0 - (c.distance_m.clamp(0.0, 5_000.0) as f32 / 5_000.0);
+            near + base_score * 0.15
+        }
+    };
+    let grab_bonus = if c.grab_merchant_id.is_some() { 0.08 } else { 0.0 };
+    base + grab_bonus + (matches as f32) * 2.0
+}
+
 /// Runs the full recommendation pipeline (plan §8.1 steps 1–7).
 pub async fn run_search(
     state: &AppState,
     uctx: &UserCtx,
     p: &SearchParams,
 ) -> Result<RecommendationData, AppError> {
+    crate::coverage::ensure_area(state, p.lat, p.lng, p.radius_m).await;
+    if !p.query_terms.is_empty() {
+        let phrase = p.query_terms.join(" ");
+        crate::coverage::ensure_query(state, p.lat, p.lng, p.radius_m, &phrase).await;
+    }
     let local = uctx.local_now();
     let profile = &uctx.profile;
     let totals = db::tracker::day_total(&state.db, uctx.user_id, local.date()).await?;
@@ -266,11 +377,17 @@ pub async fn run_search(
     let rules = state.rules();
     let weights = Weights::default();
     let min_results = p.limit.min(3);
+    let has_query = !p.query_terms.is_empty();
+    let per_vendor = p.max_per_vendor.unwrap_or(MAX_PER_VENDOR);
 
-    let mut chosen: Vec<(f32, Scored)> = Vec::new();
-    let mut used_radius = p.radius_m;
+    let mut open_chosen: Vec<(f32, Scored)> = Vec::new();
+    let mut open_radius = p.radius_m;
+    let mut closed_fallback: Option<(u32, Vec<(f32, Scored)>)> = None;
+    let mut matched_open_chosen: Vec<(f32, Scored)> = Vec::new();
+    let mut matched_open_radius = p.radius_m;
+    let mut matched_closed_fallback: Option<(u32, Vec<(f32, Scored)>)> = None;
+
     for radius in recommend::radius_ladder(p.radius_m) {
-        used_radius = radius;
         let cands = db::lokamakan::menu_candidates(
             &state.db,
             p.lat,
@@ -283,46 +400,134 @@ pub async fn run_search(
         .await?;
         let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
         let tags = MenuTags::load(state, &ids).await?;
-        let scored: Vec<(f32, Scored)> = cands
-            .into_iter()
-            .filter(|c| is_open_at(c.open_hours.as_ref(), local))
-            .filter_map(|c| {
-                let a = tags.assess(&rules, &uctx.medical, c.menu_id);
-                if a.is_excluded() {
-                    return None;
+        let mut open_scored: Vec<(f32, Scored)> = Vec::new();
+        let mut closed_scored: Vec<(f32, Scored)> = Vec::new();
+        let mut matched_open_scored: Vec<(f32, Scored)> = Vec::new();
+        let mut matched_closed_scored: Vec<(f32, Scored)> = Vec::new();
+        for c in cands {
+            let a = tags.assess(&rules, &uctx.medical, c.menu_id, c.is_estimate);
+            if a.is_excluded() {
+                continue;
+            }
+            let is_open = is_open_at(c.open_hours.as_ref(), local);
+            let matches = query_match_count(&c, &p.query_terms);
+            let pref = recommend::preference_from_counts(
+                prefs.get(&c.vendor_id).copied().unwrap_or(0),
+                max_pref,
+            );
+            let parts = recommend::score(
+                &Candidate {
+                    calories: c.calories,
+                    protein_g: c.protein_g,
+                    price_idr: c.price_idr,
+                    distance_m: c.distance_m as f32,
+                    preference: pref,
+                    penalty: a.penalty
+                        + if c.is_estimate {
+                            if c.grab_merchant_id.is_some() {
+                                0.02
+                            } else {
+                                ESTIMATE_PENALTY
+                            }
+                        } else {
+                            0.0
+                        }
+                        + if is_open { 0.0 } else { CLOSED_PENALTY },
+                },
+                needs,
+                p.budget_idr,
+                &weights,
+            );
+            let rank_score = intent_rank_score(&c, parts.score, matches, p.sort);
+            let entry = (
+                rank_score,
+                Scored {
+                    c,
+                    a,
+                    score: parts.score,
+                },
+            );
+            if has_query && matches > 0 {
+                if is_open {
+                    matched_open_scored.push(entry);
+                } else {
+                    matched_closed_scored.push(entry);
                 }
-                let pref = recommend::preference_from_counts(
-                    prefs.get(&c.vendor_id).copied().unwrap_or(0),
-                    max_pref,
+            } else if is_open {
+                open_scored.push(entry);
+            } else {
+                closed_scored.push(entry);
+            }
+        }
+        if has_query {
+            if matched_closed_fallback.is_none() && !matched_closed_scored.is_empty() {
+                let picked = recommend::select_diversified(
+                    matched_closed_scored,
+                    p.limit,
+                    per_vendor,
+                    |s| s.c.vendor_id,
                 );
-                let parts = recommend::score(
-                    &Candidate {
-                        calories: c.calories,
-                        protein_g: c.protein_g,
-                        price_idr: c.price_idr,
-                        distance_m: c.distance_m as f32,
-                        preference: pref,
-                        penalty: a.penalty,
-                    },
-                    needs,
-                    p.budget_idr,
-                    &weights,
-                );
-                Some((
-                    parts.score,
-                    Scored {
-                        c,
-                        a,
-                        score: parts.score,
-                    },
-                ))
-            })
-            .collect();
-        chosen = recommend::select_diversified(scored, p.limit, MAX_PER_VENDOR, |s| s.c.vendor_id);
-        if chosen.len() >= min_results {
+                if !picked.is_empty() {
+                    matched_closed_fallback = Some((radius, picked));
+                }
+            }
+            let picked_matched_open =
+                recommend::select_diversified(matched_open_scored, p.limit, per_vendor, |s| {
+                    s.c.vendor_id
+                });
+            if !picked_matched_open.is_empty() {
+                matched_open_radius = radius;
+                matched_open_chosen = picked_matched_open;
+            }
+        }
+        if closed_fallback.is_none() && !closed_scored.is_empty() {
+            let picked = recommend::select_diversified(closed_scored, p.limit, per_vendor, |s| {
+                s.c.vendor_id
+            });
+            if !picked.is_empty() {
+                closed_fallback = Some((radius, picked));
+            }
+        }
+        open_radius = radius;
+        open_chosen =
+            recommend::select_diversified(open_scored, p.limit, per_vendor, |s| s.c.vendor_id);
+        if has_query {
+            if matched_open_chosen.len() >= min_results {
+                break;
+            }
+        } else if open_chosen.len() >= min_results {
             break;
         }
     }
+
+    let (chosen, used_radius) = if !matched_open_chosen.is_empty() {
+        let mut merged = matched_open_chosen;
+        for item in open_chosen {
+            if merged.len() >= p.limit {
+                break;
+            }
+            if !merged.iter().any(|(_, m)| m.c.menu_id == item.1.c.menu_id) {
+                merged.push(item);
+            }
+        }
+        (merged, matched_open_radius)
+    } else if let Some((r, mut picked)) = matched_closed_fallback {
+        for item in open_chosen {
+            if picked.len() >= p.limit {
+                break;
+            }
+            if !picked.iter().any(|(_, m)| m.c.menu_id == item.1.c.menu_id) {
+                picked.push(item);
+            }
+        }
+        (picked, r)
+    } else if !open_chosen.is_empty() {
+        (open_chosen, open_radius)
+    } else if let Some((r, picked)) = closed_fallback {
+        (picked, r)
+    } else {
+        (Vec::new(), open_radius)
+    };
 
     let mut items: Vec<RecItem> = chosen
         .iter()
@@ -399,7 +604,11 @@ pub async fn run_search(
             let tags = MenuTags::load(state, &ids).await?;
             min_price_nearby_idr = wide
                 .iter()
-                .filter(|c| !tags.assess(&rules, &uctx.medical, c.menu_id).is_excluded())
+                .filter(|c| {
+                    !tags
+                        .assess(&rules, &uctx.medical, c.menu_id, c.is_estimate)
+                        .is_excluded()
+                })
                 .map(|c| c.price_idr)
                 .min();
         }
@@ -426,6 +635,18 @@ pub async fn run_search(
         None
     };
 
+    let has_osm = items.iter().any(|i| i.data_source == "osm");
+    let has_grab = items
+        .iter()
+        .any(|i| i.data_source == "grab" || i.grab_merchant_id.is_some());
+    let attribution = match (has_osm, has_grab) {
+        (true, true) => {
+            Some("Data peta © kontributor OpenStreetMap · Data menu & harga dari GrabFood.")
+        }
+        (false, true) => Some(crate::grab::ATTRIBUTION),
+        (true, false) => Some(OSM_ATTRIBUTION),
+        (false, false) => None,
+    };
     Ok(RecommendationData {
         request_id,
         context: ContextDto {
@@ -440,6 +661,7 @@ pub async fn run_search(
         fallback,
         min_price_nearby_idr,
         home_recipes,
+        attribution,
         disclaimer: DISCLAIMER,
     })
 }
@@ -559,6 +781,9 @@ async fn search(
             radius_m: radius,
             limit,
             persist: true,
+            query_terms: Vec::new(),
+            sort: SortIntent::Default,
+            max_per_vendor: Some(1),
         },
     )
     .await?)
@@ -597,6 +822,9 @@ async fn today(
             radius_m: state.config.nearby_default_radius_m,
             limit,
             persist: true,
+            query_terms: Vec::new(),
+            sort: SortIntent::Default,
+            max_per_vendor: Some(1),
         },
     )
     .await?)

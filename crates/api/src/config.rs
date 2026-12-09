@@ -44,6 +44,11 @@ pub struct Config {
     pub trust_proxy: bool,
     /// `/auth/*` requests per minute per IP.
     pub auth_rate_limit_per_min: u32,
+    // --- automatic area discovery (grab.nawf.dev Maps discovery + OpenStreetMap fallback)
+    pub area_sync_enabled: bool,
+    pub overpass_url: String,
+    /// Discover an area only when fewer vendors than this are within the search radius.
+    pub area_sync_min_vendors: i64,
     // --- food scan (plan §7)
     pub detector: DetectorKind,
     pub detector_url: Option<String>,
@@ -57,6 +62,11 @@ pub struct Config {
     pub s3_access_key: Option<String>,
     pub s3_secret_key: Option<String>,
     pub s3_region: String,
+    // --- external GrabFood + Google Maps catalogue API (grab.nawf.dev)
+    /// Base URL of the standalone `grab-api` service, e.g. `https://grab.nawf.dev`. Empty = disabled.
+    pub grab_api_url: Option<String>,
+    /// Optional Bearer token (`GRAB_API_TOKEN`) sent to `grab.nawf.dev`.
+    pub grab_api_token: Option<String>,
     // --- optional LLM reason writer (plan §8.2)
     pub llm_enabled: bool,
     pub llm_provider: LlmProvider,
@@ -120,6 +130,10 @@ impl Config {
             run_migrations: parse("RUN_MIGRATIONS", true)?,
             trust_proxy: parse("TRUST_PROXY", false)?,
             auth_rate_limit_per_min: parse("AUTH_RATE_LIMIT_PER_MIN", 10)?,
+            area_sync_enabled: parse("AREA_SYNC_ENABLED", false)?,
+            overpass_url: var("OVERPASS_URL")
+                .unwrap_or_else(|| "https://overpass-api.de/api/interpreter,https://overpass.openstreetmap.fr/api/interpreter".into()),
+            area_sync_min_vendors: parse("AREA_SYNC_MIN_VENDORS", 8)?,
             detector,
             detector_url: var("DETECTOR_URL"),
             model_path: var("MODEL_PATH").map(PathBuf::from),
@@ -133,6 +147,8 @@ impl Config {
             s3_access_key: var("S3_ACCESS_KEY"),
             s3_secret_key: var("S3_SECRET_KEY"),
             s3_region: var("S3_REGION").unwrap_or_else(|| "auto".into()),
+            grab_api_url: var("GRAB_API_URL"),
+            grab_api_token: var("GRAB_API_TOKEN"),
             llm_enabled: parse("LLM_ENABLED", false)?,
             llm_provider: match var("LLM_PROVIDER").as_deref().unwrap_or("openai") {
                 "openai" => LlmProvider::OpenAi,
@@ -189,6 +205,9 @@ impl Config {
             run_migrations: false,
             trust_proxy: false,
             auth_rate_limit_per_min: 10_000,
+            area_sync_enabled: false,
+            overpass_url: "https://overpass-api.de/api/interpreter,https://overpass.openstreetmap.fr/api/interpreter".into(),
+            area_sync_min_vendors: 8,
             detector: DetectorKind::None,
             detector_url: None,
             model_path: None,
@@ -200,6 +219,8 @@ impl Config {
             s3_access_key: None,
             s3_secret_key: None,
             s3_region: "auto".into(),
+            grab_api_url: None,
+            grab_api_token: None,
             llm_enabled: false,
             llm_provider: LlmProvider::OpenAi,
             llm_api_key: None,

@@ -33,7 +33,7 @@
         "tags": [
           "ai"
         ],
-        "summary": "Ask the assistant for a meal suggestion in plain language.",
+        "summary": "Chat with the personal Asupin AI companion (curhat, consultation, or nearby meal suggestions).",
         "operationId": "chat",
         "requestBody": {
           "content": {
@@ -47,7 +47,7 @@
         },
         "responses": {
           "200": {
-            "description": "Reply plus menus chosen from the filtered candidates",
+            "description": "Companion reply plus optional menus chosen from filtered candidates",
             "content": {
               "application/json": {
                 "schema": {
@@ -85,6 +85,107 @@
                 }
               }
             }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/chat/history": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Recent AI chat history for the signed-in user (oldest first).",
+        "operationId": "chat_history",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Max messages to return (1–100, default 40).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Chat history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ChatHistoryData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Clear all AI chat history for the signed-in user.",
+        "operationId": "clear_chat_history",
+        "responses": {
+          "204": {
+            "description": "Cleared"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/ai/chat/memory": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "View what the AI companion has learned about the signed-in user over time.",
+        "operationId": "chat_memory",
+        "responses": {
+          "200": {
+            "description": "Learned companion memory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_UserMemoryData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Reset the AI companion's learned persona memory for the signed-in user.",
+        "operationId": "clear_chat_memory",
+        "responses": {
+          "204": {
+            "description": "Memory cleared"
           }
         },
         "security": [
@@ -1851,15 +1952,33 @@
               "reply",
               "items",
               "ai_used",
+              "mode",
+              "candidates_count",
+              "has_location",
               "disclaimer"
             ],
             "properties": {
               "ai_used": {
                 "type": "boolean",
-                "description": "`false` when the model failed and plain recommendations were returned instead."
+                "description": "`false` when the model failed or was not needed (see `empty_reason`)."
+              },
+              "candidates_count": {
+                "type": "integer",
+                "description": "How many menus survived the filters (the AI only chooses among these).",
+                "minimum": 0
               },
               "disclaimer": {
                 "type": "string"
+              },
+              "empty_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Why `items` is empty, when the request had a location and asked for recommendations:\n`no_vendors_nearby` or `budget_too_low`. `null` otherwise."
+              },
+              "has_location": {
+                "type": "boolean"
               },
               "items": {
                 "type": "array",
@@ -1868,8 +1987,48 @@
                 },
                 "description": "Menus the assistant chose, taken from the filtered candidates only."
               },
+              "mode": {
+                "type": "string",
+                "description": "`\"conversation\"` (curhat/konsultasi/ngobrol) or `\"recommendation\"` (cari makan/tempat makan).",
+                "example": "conversation"
+              },
               "reply": {
                 "type": "string"
+              },
+              "suggested_replies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Context-aware interactive quick-reply buttons (2–4 short prompts) the user can tap next."
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_ChatHistoryData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "messages"
+            ],
+            "properties": {
+              "messages": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ChatHistoryItem"
+                }
               }
             }
           },
@@ -2132,6 +2291,12 @@
               "disclaimer"
             ],
             "properties": {
+              "attribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "disclaimer": {
                 "type": "string"
               },
@@ -2262,6 +2427,13 @@
               "disclaimer"
             ],
             "properties": {
+              "attribution": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Data attribution, set when results include OpenStreetMap-derived places."
+              },
               "context": {
                 "$ref": "#/components/schemas/ContextDto"
               },
@@ -2674,6 +2846,84 @@
           }
         }
       },
+      "ApiResponse_UserMemoryData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "personality_notes",
+              "food_preferences",
+              "food_dislikes",
+              "lifestyle_notes",
+              "emotional_context",
+              "summary",
+              "turn_count"
+            ],
+            "properties": {
+              "communication_tone": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "emotional_context": {
+                "type": "string"
+              },
+              "food_dislikes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "food_preferences": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "lifestyle_notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "personality_notes": {
+                "type": "string"
+              },
+              "preferred_name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "turn_count": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
       "ApiResponse_VendorDetail": {
         "type": "object",
         "required": [
@@ -2685,6 +2935,8 @@
             "type": "object",
             "required": [
               "vendor_id",
+              "data_source",
+              "maps_url",
               "name",
               "vendor_type",
               "lat",
@@ -2701,6 +2953,21 @@
                   "null"
                 ]
               },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "data_source": {
+                "type": "string"
+              },
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "disclaimer": {
                 "type": "string"
               },
@@ -2712,6 +2979,23 @@
                 "format": "int32",
                 "minimum": 0
               },
+              "grab_menu": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/GrabMenu",
+                    "description": "Live GrabFood full menu (categories, dish photos, discounted prices) when matched to GrabFood."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "grab_merchant_id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "is_open_now": {
                 "type": "boolean"
               },
@@ -2722,6 +3006,9 @@
               "lng": {
                 "type": "number",
                 "format": "double"
+              },
+              "maps_url": {
+                "type": "string"
               },
               "menus": {
                 "type": "array",
@@ -2738,6 +3025,26 @@
                   "string",
                   "null"
                 ]
+              },
+              "price_range": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rating": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "float"
+              },
+              "reviews_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
               },
               "vendor_id": {
                 "type": "string",
@@ -3009,15 +3316,33 @@
           "reply",
           "items",
           "ai_used",
+          "mode",
+          "candidates_count",
+          "has_location",
           "disclaimer"
         ],
         "properties": {
           "ai_used": {
             "type": "boolean",
-            "description": "`false` when the model failed and plain recommendations were returned instead."
+            "description": "`false` when the model failed or was not needed (see `empty_reason`)."
+          },
+          "candidates_count": {
+            "type": "integer",
+            "description": "How many menus survived the filters (the AI only chooses among these).",
+            "minimum": 0
           },
           "disclaimer": {
             "type": "string"
+          },
+          "empty_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why `items` is empty, when the request had a location and asked for recommendations:\n`no_vendors_nearby` or `budget_too_low`. `null` otherwise."
+          },
+          "has_location": {
+            "type": "boolean"
           },
           "items": {
             "type": "array",
@@ -3026,7 +3351,62 @@
             },
             "description": "Menus the assistant chose, taken from the filtered candidates only."
           },
+          "mode": {
+            "type": "string",
+            "description": "`\"conversation\"` (curhat/konsultasi/ngobrol) or `\"recommendation\"` (cari makan/tempat makan).",
+            "example": "conversation"
+          },
           "reply": {
+            "type": "string"
+          },
+          "suggested_replies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Context-aware interactive quick-reply buttons (2–4 short prompts) the user can tap next."
+          }
+        }
+      },
+      "ChatHistoryData": {
+        "type": "object",
+        "required": [
+          "messages"
+        ],
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatHistoryItem"
+            }
+          }
+        }
+      },
+      "ChatHistoryItem": {
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "text",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "response": {
+            "description": "Full assistant response payload (items, badges, disclaimer) when `role == \"assistant\"`."
+          },
+          "role": {
+            "type": "string",
+            "description": "`user` | `assistant`."
+          },
+          "text": {
             "type": "string"
           }
         }
@@ -3051,7 +3431,7 @@
               "null"
             ],
             "format": "double",
-            "description": "With `lng`: lets the assistant recommend nearby menus."
+            "description": "With `lng`: lets the assistant recommend nearby menus when food recommendations are requested."
           },
           "lng": {
             "type": [
@@ -3062,7 +3442,7 @@
           },
           "message": {
             "type": "string",
-            "example": "lagi pengen yang berkuah, murah, buat makan malam"
+            "example": "lagi capek banget hari ini, boleh curhat atau minta saran makan hangat?"
           }
         }
       },
@@ -3454,6 +3834,174 @@
           }
         }
       },
+      "GrabDish": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price_idr",
+          "price_display"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discounted_price_display": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Rp23.200"
+          },
+          "discounted_price_idr": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Present when a campaign applies.",
+            "example": 23200
+          },
+          "id": {
+            "type": "string",
+            "description": "Grab item id (`IDITE...`).",
+            "example": "IDITE2020101616303183112"
+          },
+          "name": {
+            "type": "string",
+            "example": "Village Fried Rice"
+          },
+          "photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_display": {
+            "type": "string",
+            "example": "Rp29.000"
+          },
+          "price_idr": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Regular price in whole Rupiah.",
+            "example": 29000
+          },
+          "promo": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Campaign label, e.g. `\"20% off\"`."
+          }
+        }
+      },
+      "GrabMenu": {
+        "type": "object",
+        "required": [
+          "merchant_id",
+          "name"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrabMenuCategory"
+            }
+          },
+          "cuisine": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "currency": {
+            "type": "string",
+            "example": "IDR"
+          },
+          "item_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lng": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "merchant_id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "example": "Nasi Goreng Dan Ayam Geprek Mama Putri - Kampung Bali"
+          },
+          "photo_url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "reviews_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      },
+      "GrabMenuCategory": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GrabDish"
+            }
+          },
+          "name": {
+            "type": "string",
+            "example": "Recommended"
+          }
+        }
+      },
       "LogData": {
         "type": "object",
         "required": [
@@ -3722,6 +4270,7 @@
         "type": "object",
         "required": [
           "menu_id",
+          "is_estimate",
           "name",
           "price_idr",
           "nutrition",
@@ -3729,6 +4278,10 @@
           "tags"
         ],
         "properties": {
+          "is_estimate": {
+            "type": "boolean",
+            "description": "Auto-estimated composition and price (not verified)."
+          },
           "medical_safe": {
             "type": [
               "boolean",
@@ -3778,6 +4331,12 @@
           "disclaimer"
         ],
         "properties": {
+          "attribution": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "disclaimer": {
             "type": "string"
           },
@@ -4270,6 +4829,9 @@
         "type": "object",
         "required": [
           "rank",
+          "is_estimate",
+          "data_source",
+          "maps_url",
           "score",
           "menu_id",
           "menu_name",
@@ -4293,10 +4855,33 @@
             "type": "integer",
             "format": "int64"
           },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Google Maps category, e.g. `\"Warung makan\"`."
+          },
+          "data_source": {
+            "type": "string",
+            "description": "`manual` (our verified data) | `osm` | `csv` | `google` | `grab`.",
+            "example": "manual"
+          },
           "distance_m": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "grab_merchant_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Present when this restaurant is also linked to GrabFood (real photos, menus, and prices)."
+          },
+          "is_estimate": {
+            "type": "boolean",
+            "description": "`true` when the vendor was auto-discovered and the menu/price are estimates for its type."
           },
           "is_open_now": {
             "type": "boolean"
@@ -4308,6 +4893,10 @@
           "lng": {
             "type": "number",
             "format": "double"
+          },
+          "maps_url": {
+            "type": "string",
+            "description": "Google Maps link to the place (navigation); no API key needed."
           },
           "medical_safe": {
             "type": [
@@ -4332,16 +4921,45 @@
           "nutrition": {
             "$ref": "#/components/schemas/NutritionDto"
           },
+          "photo_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Real place photo from the Google Maps import, when available."
+          },
           "price_idr": {
             "type": "integer",
             "format": "int64"
+          },
+          "price_range": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Google Maps price bucket, e.g. `\"Rp1–25.000\"`."
           },
           "rank": {
             "type": "integer",
             "minimum": 0
           },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Google Maps rating (0–5) and review count, `null` when the source has none."
+          },
           "reason": {
             "type": "string"
+          },
+          "reviews_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "score": {
             "type": "number",
@@ -4422,6 +5040,13 @@
           "disclaimer"
         ],
         "properties": {
+          "attribution": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Data attribution, set when results include OpenStreetMap-derived places."
+          },
           "context": {
             "$ref": "#/components/schemas/ContextDto"
           },
@@ -5135,10 +5760,76 @@
           }
         }
       },
+      "UserMemoryData": {
+        "type": "object",
+        "required": [
+          "personality_notes",
+          "food_preferences",
+          "food_dislikes",
+          "lifestyle_notes",
+          "emotional_context",
+          "summary",
+          "turn_count"
+        ],
+        "properties": {
+          "communication_tone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "emotional_context": {
+            "type": "string"
+          },
+          "food_dislikes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "food_preferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lifestyle_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "personality_notes": {
+            "type": "string"
+          },
+          "preferred_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string"
+          },
+          "turn_count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "VendorDetail": {
         "type": "object",
         "required": [
           "vendor_id",
+          "data_source",
+          "maps_url",
           "name",
           "vendor_type",
           "lat",
@@ -5155,6 +5846,21 @@
               "null"
             ]
           },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data_source": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "disclaimer": {
             "type": "string"
           },
@@ -5166,6 +5872,23 @@
             "format": "int32",
             "minimum": 0
           },
+          "grab_menu": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GrabMenu",
+                "description": "Live GrabFood full menu (categories, dish photos, discounted prices) when matched to GrabFood."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "grab_merchant_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "is_open_now": {
             "type": "boolean"
           },
@@ -5176,6 +5899,9 @@
           "lng": {
             "type": "number",
             "format": "double"
+          },
+          "maps_url": {
+            "type": "string"
           },
           "menus": {
             "type": "array",
@@ -5192,6 +5918,26 @@
               "string",
               "null"
             ]
+          },
+          "price_range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "reviews_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "vendor_id": {
             "type": "string",
@@ -5217,6 +5963,8 @@
         "type": "object",
         "required": [
           "vendor_id",
+          "data_source",
+          "maps_url",
           "name",
           "vendor_type",
           "lat",
@@ -5237,10 +5985,28 @@
               "null"
             ]
           },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Google Maps category, e.g. `\"Warung makan\"`."
+          },
+          "data_source": {
+            "type": "string",
+            "description": "`manual` (our verified data) | `osm` | `csv` | `google` | `grab`."
+          },
           "distance_m": {
             "type": "integer",
             "format": "int32",
             "minimum": 0
+          },
+          "grab_merchant_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "GrabFood merchant id when this restaurant is also matched/enriched with GrabFood."
           },
           "is_open_now": {
             "type": "boolean"
@@ -5252,6 +6018,9 @@
           "lng": {
             "type": "number",
             "format": "double"
+          },
+          "maps_url": {
+            "type": "string"
           },
           "menu_count": {
             "type": "integer",
@@ -5271,6 +6040,28 @@
               "string",
               "null"
             ]
+          },
+          "price_range": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Google Maps price bucket, e.g. `\"Rp1–25.000\"`."
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Google Maps rating (0–5), `null` when the source has none."
+          },
+          "reviews_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
           },
           "safe_menu_count": {
             "type": "integer",

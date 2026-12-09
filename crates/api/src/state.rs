@@ -7,6 +7,7 @@ use sqlx::PgPool;
 use crate::{
     auth::{google::GoogleVerifier, jwt::JwtKeys},
     config::Config,
+    grab::{GrabClient, GrabHandle},
     llm::Llm,
     ratelimit::RateLimiter,
     scan::Scanner,
@@ -26,7 +27,11 @@ pub struct AppState {
     pub scanner: Option<Arc<Scanner>>,
     /// `None` unless `LLM_ENABLED=true` with an API key.
     pub llm: Option<Arc<Llm>>,
+    /// `None` unless `GRAB_API_URL` is configured (points to standalone `grab.nawf.dev`).
+    pub grab: Option<GrabHandle>,
     pub limiter: Arc<RateLimiter>,
+    /// Map cells being discovered right now (prevents duplicate fetches).
+    pub syncing: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
 }
 
 impl AppState {
@@ -37,6 +42,19 @@ impl AppState {
             .build()?;
         let scanner = Scanner::from_config(&config).await?.map(Arc::new);
         let llm = Llm::from_config(&config, http.clone()).map(Arc::new);
+        // External grab.nawf.dev client (GrabFood catalogue + Maps discovery).
+        let grab = if let Some(url) = config.grab_api_url.clone() {
+            let grab_http = reqwest::Client::builder()
+                .timeout(Duration::from_secs(25))
+                .build()?;
+            Some(Arc::new(GrabClient::new(
+                grab_http,
+                url,
+                config.grab_api_token.clone(),
+            )))
+        } else {
+            None
+        };
         Ok(Self {
             jwt: Arc::new(JwtKeys::new(&config.jwt_secret, config.jwt_access_ttl_min)),
             google: Arc::new(GoogleVerifier::new(
@@ -49,7 +67,9 @@ impl AppState {
             http,
             scanner,
             llm,
+            grab,
             limiter: Arc::new(RateLimiter::default()),
+            syncing: Arc::default(),
         })
     }
 

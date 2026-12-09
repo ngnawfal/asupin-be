@@ -2,6 +2,7 @@
 # Idempotent first-time setup on Ubuntu 24.04 (run as root: sudo bash setup-server.sh).
 # Needs: postgresql-16 and postgresql-16-postgis-3 installed. Secrets are generated on the server.
 #   LLM_API_KEY / LLM_BASE_URL / LLM_MODEL  optional, enable the AI assistant
+#   GRAB_API_URL / GRAB_API_TOKEN            standalone grab.nawf.dev API + Bearer auth
 #   APP_PORT                                 default 8091 (bound to 127.0.0.1 only)
 set -euo pipefail
 
@@ -45,9 +46,19 @@ LLM_PROVIDER=openai
 LLM_API_KEY=${LLM_API_KEY:-}
 LLM_BASE_URL=${LLM_BASE_URL:-https://api.groq.com/openai/v1}
 LLM_MODEL=${LLM_MODEL:-llama-3.3-70b-versatile}
+GRAB_API_URL=${GRAB_API_URL:-https://grab.nawf.dev}
+GRAB_API_TOKEN=${GRAB_API_TOKEN:-}
 ENV
   chown root:"$APP" "$ENVF"
   chmod 640 "$ENVF"
+fi
+
+# Env files created before grab.nawf.dev extraction need the keys appended once.
+if ! grep -q '^GRAB_API_URL=' "$ENVF"; then
+  cat >> "$ENVF" <<ENV
+GRAB_API_URL=${GRAB_API_URL:-https://grab.nawf.dev}
+GRAB_API_TOKEN=${GRAB_API_TOKEN:-}
+ENV
 fi
 
 install -m 644 "$(dirname "$0")/asupin-api.service" /etc/systemd/system/asupin-api.service

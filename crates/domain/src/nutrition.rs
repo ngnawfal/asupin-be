@@ -20,6 +20,12 @@ pub const MAX_DAILY_BUDGET_IDR: i64 = 500_000;
 const GOAL_KCAL_DELTA: f64 = 300.0;
 /// Minors may not cut more than this below TDEE.
 const MINOR_MAX_DEFICIT: f64 = 200.0;
+/// Safe adult minimum daily calorie intake during cutting (Academy of Nutrition and Dietetics).
+const SAFE_MIN_KCAL_FEMALE: f64 = 1200.0;
+const SAFE_MIN_KCAL_MALE: f64 = 1500.0;
+/// WHO/RDA minimum protein (g/kg) and safe upper bound for active adults (g/kg).
+const MIN_PROTEIN_G_PER_KG: f64 = 0.8;
+const MAX_PROTEIN_G_PER_KG: f64 = 2.2;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -234,22 +240,44 @@ pub fn compute_targets(input: &BodyInput) -> NutritionTargets {
         Goal::Maintain => tdee,
         Goal::Bulking => tdee + GOAL_KCAL_DELTA,
     };
-    if input.goal == Goal::Cutting && input.age < 18 {
-        let floor = tdee - MINOR_MAX_DEFICIT;
-        if target_kcal < floor {
-            target_kcal = floor;
-            notice = Some(
-                "Usia di bawah 18 tahun: defisit kalori dibatasi agar pertumbuhan tidak terganggu."
-                    .to_string(),
-            );
+    if input.goal == Goal::Cutting {
+        if input.age < 18 {
+            let floor = tdee - MINOR_MAX_DEFICIT;
+            if target_kcal < floor {
+                target_kcal = floor;
+                notice = Some(
+                    "Usia di bawah 18 tahun: defisit kalori dibatasi agar pertumbuhan tidak terganggu."
+                        .to_string(),
+                );
+            }
+        }
+        // Never push a cutting target below the safe clinical minimum (unless TDEE itself is lower).
+        let safe_floor = match input.gender {
+            Gender::Male => SAFE_MIN_KCAL_MALE,
+            Gender::Female => SAFE_MIN_KCAL_FEMALE,
+        }
+        .min(tdee);
+        if target_kcal < safe_floor {
+            target_kcal = safe_floor;
+            if notice.is_none() {
+                notice = Some(
+                    "Target kalori disesuaikan ke batas minimum aman harian agar kebutuhan gizi tetap terpenuhi."
+                        .to_string(),
+                );
+            }
         }
     }
 
-    let (protein_g, fat_share) = match input.goal {
+    let (raw_protein_g, fat_share) = match input.goal {
         Goal::Cutting => ((2.0 * input.weight_kg).min(0.30 * target_kcal / 4.0), 0.25),
         Goal::Maintain => (0.20 * target_kcal / 4.0, 0.30),
         Goal::Bulking => (1.8 * input.weight_kg, 0.25),
     };
+    // Enforce WHO RDA floor (0.8 g/kg) and safe adult ceiling (2.2 g/kg), capped at 35% of kcal.
+    let protein_g = raw_protein_g
+        .max(MIN_PROTEIN_G_PER_KG * input.weight_kg)
+        .min(MAX_PROTEIN_G_PER_KG * input.weight_kg)
+        .min(0.35 * target_kcal / 4.0);
     let fat_g = fat_share * target_kcal / 9.0;
     let carbs_g = ((target_kcal - protein_g * 4.0 - fat_g * 9.0) / 4.0).max(0.0);
 
@@ -348,6 +376,36 @@ mod tests {
         assert!(t.notice.is_some());
         let adult = compute_targets(&blueprint(Goal::Cutting));
         assert!(adult.notice.is_none());
+    }
+
+    #[test]
+    fn cutting_respects_safe_calorie_floor_and_macro_conservation() {
+        // Petite sedentary female: TDEE ~1426, TDEE-300 = 1126 -> clamped to 1200 kcal floor.
+        let female = compute_targets(&BodyInput {
+            height_cm: 152.0,
+            weight_kg: 44.0,
+            age: 22,
+            gender: Gender::Female,
+            activity: Activity::Sedentary,
+            goal: Goal::Cutting,
+        });
+        assert_relative_eq!(female.target_kcal, SAFE_MIN_KCAL_FEMALE, epsilon = 1e-6);
+        assert!(female.notice.is_some());
+        assert!(female.protein_g >= MIN_PROTEIN_G_PER_KG * 44.0);
+        let recon = female.protein_g * 4.0 + female.carbs_g * 4.0 + female.fat_g * 9.0;
+        assert_relative_eq!(recon, female.target_kcal, epsilon = 1e-6);
+
+        // Lean sedentary male: TDEE ~1668, TDEE-300 = 1368 -> clamped to 1500 kcal floor.
+        let male = compute_targets(&BodyInput {
+            height_cm: 162.0,
+            weight_kg: 50.0,
+            age: 25,
+            gender: Gender::Male,
+            activity: Activity::Sedentary,
+            goal: Goal::Cutting,
+        });
+        assert_relative_eq!(male.target_kcal, SAFE_MIN_KCAL_MALE, epsilon = 1e-6);
+        assert!(male.notice.is_some());
     }
 
     #[test]

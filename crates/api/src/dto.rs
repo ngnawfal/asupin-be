@@ -64,4 +64,16 @@ pub fn warnings(a: &MenuAssessment) -> Vec<WarningDto> {
     a.warnings.iter().map(WarningDto::from).collect()
 }
 
+/// Google Maps link for a place: the source's own link when it has one, else a pin at the
+/// coordinates (works without any API key).
+pub fn maps_url(lat: f64, lng: f64, stored: Option<&str>) -> String {
+    match stored {
+        Some(u) if u.starts_with("https://") => u.to_string(),
+        _ => format!("https://www.google.com/maps/search/?api=1&query={lat:.6},{lng:.6}"),
+    }
+}
+
+/// Shown when any returned item comes from OpenStreetMap-derived data (ODbL attribution).
+pub const OSM_ATTRIBUTION: &str = "Sebagian data tempat makan © kontributor OpenStreetMap (ODbL).";
+
 pub const DISCLAIMER: &str = domain::medical::DISCLAIMER;

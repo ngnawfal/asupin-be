@@ -1,0 +1,16 @@
+[package]
+name = "importer"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+domain = { path = "../../crates/domain" }
+db = { path = "../../crates/db" }
+anyhow = "1"
+clap = { version = "4", features = ["derive", "env"] }
+csv = "1"
+dotenvy = "0.15"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

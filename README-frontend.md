@@ -42,7 +42,12 @@ Menambah field baru di response = aman (abaikan field tak dikenal). Mengubah/men
    - `POST /ai/food-text {text}` → catat makanan dari teks bebas ("nasi goreng + es teh manis"). Item `source:"database"` (tabel TKPI) lebih andal dari `"ai_estimate"`. Selalu `needs_confirmation:true`: simpan lewat `POST /tracker/log` `source:"manual"`.
    - `POST /ai/chat {message, lat?, lng?, budget_idr?}` → `reply` + `items` (menu yang dipilih AI, hanya dari kandidat yang sudah lolos Medical Guard). `ai_used:false` = AI gagal, `items` berisi rekomendasi biasa. Batas 30 request/jam/user.
 
+7. Data estimasi: item dengan `is_estimate: true` berasal dari penemuan otomatis (menu dan harga perkiraan). Tampilkan label "Estimasi" dan jangan tampilkan sebagai aman; `medical_safe` selalu `null` atau `false`. Setiap item punya `maps_url` (tombol "Buka di Google Maps"). Bila `attribution` terisi, tampilkan teksnya. Pencarian pertama di area baru bisa memakan beberapa detik karena data diambil dulu.
+
 `medical_safe`: `true` aman, `false` melanggar aturan, `null` **belum terverifikasi** (data bahan belum lengkap) — jangan tampilkan sebagai aman. Setiap response medis memuat `disclaimer`.
 
 ## Akun demo
 `demo@asupin.id` / `demo12345` (dibuat oleh `cargo run -p seeder`; area demo di sekitar `-6.9825, 110.4093`).
+
+### Chat kosong (`/ai/chat`)
+Jika `items` kosong dan `has_location` true, lihat `empty_reason`: `no_vendors_nearby` (belum ada warung di data kami dalam radius itu) atau `budget_too_low`. `reply` sudah berisi kalimat siap tampil dan model AI tidak dipanggil, jadi tampilkan label "Dipilih oleh AI" hanya bila `items` tidak kosong dan `ai_used` true. `candidates_count` = jumlah menu yang lolos filter.

@@ -38,6 +38,12 @@ Remotely-managed tunnel (ingress `asupinbe.nawf.dev -> http://127.0.0.1:8091` li
 Upload the new `api` binary, `sudo install -o asupin -g asupin -m 755 api /opt/asupin/bin/api && sudo systemctl restart asupin-api`.
 Migrations run on start (`RUN_MIGRATIONS=true`).
 
+## Area discovery
+`AREA_SYNC_ENABLED=true` in `/etc/asupin/asupin.env` lets the API fetch eating places from Overpass for sparsely covered areas (max 12 fetches/hour, each map cell once per 30 days). The host needs outbound HTTPS to `overpass-api.de`. Bulk import: `sudo -u asupin bash -c 'set -a; . /etc/asupin/asupin.env; set +a; /opt/asupin/bin/importer osm --lat <lat> --lng <lng> --radius 3000'`.
+
+## External Catalogue API (`grab.nawf.dev`)
+Restaurant catalogue, menu pricing, and place discovery are served by the separate external API at `https://grab.nawf.dev`. This backend only authenticates to it using `GRAB_API_URL` and `GRAB_API_TOKEN` in `/etc/asupin/asupin.env`.
+
 ## Notes
 - This host runs `APP_ENV=dev`: Swagger UI (`/docs`) and `/openapi.json` are on, behind HTTP Basic Auth (`DOCS_BASIC_USER` / `DOCS_BASIC_PASSWORD` in `/etc/asupin/asupin.env`). With `APP_ENV=production` the server refuses to start while `ENABLE_DOCS=true`. The contract is also committed as `docs/openapi.json`.
 - The demo account (`demo@asupin.id`) exists on this deployment for frontend testing; delete it before real users arrive.

@@ -138,6 +138,7 @@ async fn create_plan(
     if let Some(e) = AppError::fields(errs) {
         return Err(e);
     }
+    crate::coverage::ensure_area(&state, req.lat, req.lng, radius).await;
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
     let rules = state.rules();
 
@@ -156,7 +157,11 @@ async fn create_plan(
     let tags = MenuTags::load(&state, &ids).await?;
     let mut options: Vec<SurvivalOption> = cands
         .into_iter()
-        .filter(|c| !tags.assess(&rules, &uctx.medical, c.menu_id).is_excluded())
+        .filter(|c| {
+            !tags
+                .assess(&rules, &uctx.medical, c.menu_id, c.is_estimate)
+                .is_excluded()
+        })
         .map(|c| SurvivalOption {
             id: c.menu_id.to_string(),
             kind: OptionKind::Menu,

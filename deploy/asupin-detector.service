@@ -1,0 +1,21 @@
+[Unit]
+Description=Asupin Food Detector (SigLIP2 ONNX Sidecar)
+After=network.target
+
+[Service]
+Type=simple
+User=asupin
+Group=asupin
+WorkingDirectory=/opt/asupin/detector
+Environment=DETECTOR_MODELS_DIR=/opt/asupin/detector/models
+Environment=DETECTOR_THREADS=2
+ExecStart=/opt/asupin/detector/.venv/bin/uvicorn server:app --host 127.0.0.1 --port 9001 --workers 1
+Restart=always
+RestartSec=3
+MemoryMax=512M
+CPUQuota=150%
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -65,7 +65,7 @@ impl Scanner {
                     .detector_url
                     .clone()
                     .context("DETECTOR_URL wajib untuk DETECTOR=http")?;
-                Arc::new(HttpDetector::new(url, Duration::from_secs(10)))
+                Arc::new(HttpDetector::new(url, Duration::from_secs(20)))
             }
             DetectorKind::Onnx => {
                 #[cfg(feature = "onnx")]

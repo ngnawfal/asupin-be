@@ -99,7 +99,27 @@ impl Llm {
         max_tokens: u32,
         timeout: Duration,
     ) -> Option<String> {
-        let (path, body) = build_request(self.provider, &self.model, system, user, max_tokens);
+        self.complete_with_temperature(system, user, max_tokens, 0.3, timeout)
+            .await
+    }
+
+    /// One system+user completion with a custom temperature.
+    pub async fn complete_with_temperature(
+        &self,
+        system: &str,
+        user: &str,
+        max_tokens: u32,
+        temperature: f32,
+        timeout: Duration,
+    ) -> Option<String> {
+        let (path, body) = build_request_with_temp(
+            self.provider,
+            &self.model,
+            system,
+            user,
+            max_tokens,
+            temperature,
+        );
         let req = self
             .http
             .post(format!("{}{path}", self.base_url))
@@ -139,12 +159,23 @@ pub fn build_request(
     user: &str,
     max_tokens: u32,
 ) -> (&'static str, Value) {
+    build_request_with_temp(provider, model, system, user, max_tokens, 0.3)
+}
+
+pub fn build_request_with_temp(
+    provider: LlmProvider,
+    model: &str,
+    system: &str,
+    user: &str,
+    max_tokens: u32,
+    temperature: f32,
+) -> (&'static str, Value) {
     match provider {
         LlmProvider::OpenAi => (
             "/chat/completions",
             json!({
                 "model": model,
-                "temperature": 0.3,
+                "temperature": temperature,
                 "max_tokens": max_tokens,
                 "response_format": { "type": "json_object" },
                 "messages": [
@@ -157,6 +188,7 @@ pub fn build_request(
             "/v1/messages",
             json!({
                 "model": model,
+                "temperature": temperature,
                 "max_tokens": max_tokens,
                 "system": system,
                 "messages": [{ "role": "user", "content": user }],

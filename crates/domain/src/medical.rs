@@ -180,6 +180,39 @@ pub fn assess_menu(
     }
 }
 
+/// Assessment for an **estimated** menu (composition and price are a guess for the vendor type).
+///
+/// Never `medical_safe: true`: tag rules still apply (an excluded tag stays excluded, penalties and
+/// warnings are kept), but the result is `None` (unverified). Users with allergies additionally get
+/// a warning to confirm with the seller, because the real dish may contain the allergen.
+pub fn assess_estimated_menu(
+    rules: &RuleSet,
+    user: &UserMedical,
+    tags: Option<&HashSet<String>>,
+) -> MenuAssessment {
+    let base = assess_menu(rules, user, tags);
+    if base.is_excluded() {
+        return base;
+    }
+    let mut warnings = base.warnings;
+    if let Some(allergen) = user.allergens.first() {
+        warnings.push(GuardWarning {
+            condition: allergen.clone(),
+            rule_key: "estimate_allergy_check".into(),
+            message: format!(
+                "Menu ini perkiraan. Pastikan ke penjual bahwa tidak mengandung {}.",
+                user.allergens.join(", ")
+            ),
+            action: GuardAction::Warn,
+        });
+    }
+    MenuAssessment {
+        medical_safe: None,
+        penalty: base.penalty,
+        warnings,
+    }
+}
+
 /// Rule keys currently active for the user (deduplicated, stable order of the rule list).
 pub fn active_rule_keys(rules: &RuleSet, user: &UserMedical) -> Vec<String> {
     let mut seen = HashSet::new();
@@ -347,6 +380,30 @@ mod tests {
     fn active_keys_are_deduplicated_and_user_specific() {
         let keys = active_rule_keys(&ruleset(), &user(&["gerd"], &["peanut"]));
         assert_eq!(keys, ["avoid_spicy", "limit_fried", "exclude_peanut"]);
+    }
+
+    #[test]
+    fn estimated_menus_are_never_safe_and_allergy_users_must_confirm() {
+        let rs = ruleset();
+        let clean = tags(&[]);
+        let a = assess_estimated_menu(&rs, &user(&["gerd"], &[]), Some(&clean));
+        assert_eq!(a.medical_safe, None);
+        assert!(a.warnings.is_empty());
+        let a = assess_estimated_menu(&rs, &user(&["gerd"], &["peanut"]), Some(&clean));
+        assert_eq!(a.medical_safe, None);
+        assert_eq!(a.warnings[0].rule_key, "estimate_allergy_check");
+        // a tag conflict still excludes
+        let a = assess_estimated_menu(
+            &rs,
+            &user(&[], &["peanut"]),
+            Some(&tags(&["contains_peanut"])),
+        );
+        assert!(a.is_excluded());
+        // penalties and warnings from tags are kept
+        let a = assess_estimated_menu(&rs, &user(&["gerd"], &[]), Some(&tags(&["spicy"])));
+        assert_eq!(a.medical_safe, None);
+        assert!((a.penalty - 0.6).abs() < 1e-6);
+        assert_eq!(safe_badges(&user(&["gerd"], &[]), &a).len(), 0);
     }
 
     #[test]

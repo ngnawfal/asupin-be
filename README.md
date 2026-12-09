@@ -20,6 +20,7 @@ Ditulis dengan Rust (Axum, SQLx, PostgreSQL + PostGIS).
 - **Register satu langkah:** akun, profil tubuh, dan riwayat penyakit dibuat dalam satu transaksi. Respons langsung memuat target gizi (BMR, TDEE, makro).
 - **Rekomendasi berbasis budget:** `POST /recommendations/search` mencari menu di sekitar (PostGIS, radius 1,5 km lalu 3 km lalu 5 km), membuang yang melebihi budget, menyaring lewat Medical Guard, lalu memberi skor dari kecocokan gizi, budget, jarak, dan preferensi. Jika hasil kurang, ada fallback: radius diperluas, resep masak kos, atau info budget terlalu rendah.
 - **Medical Guard:** rule engine berbasis tabel (GERD, diabetes, hipertensi, kolesterol, asam urat, alergi). Alergi selalu mengecualikan menu. Menu tanpa data bahan dilaporkan `medical_safe: null` (belum terverifikasi), tidak pernah dianggap aman.
+- **Cakupan luas otomatis:** jika user mencari di area yang datanya sedikit (kurang dari `AREA_SYNC_MIN_VENDORS` warung dalam radius), BE mengambil tempat makan sekitar dari OpenStreetMap, menyimpannya sebagai warung **belum terverifikasi**, dan membuat draf menu dari tabel gizi kita sesuai jenis warungnya (warteg, penyetan, ayam geprek, bakso, soto, mie ayam). Draf ini ditandai `is_estimate` dan tidak pernah dianggap aman secara medis. Satu area hanya diambil sekali per 30 hari. Tiap hasil punya `maps_url` untuk navigasi.
 - **LokaMakan:** daftar warung terdekat, detail warung, detail menu dengan label medis per menu.
 - **Tracker dan dashboard:** catatan makan harian, sisa budget harian dan mingguan, sisa kebutuhan gizi, laporan mingguan dengan skor konsistensi dan saran.
 - **Mode Tanggal Tua:** rencana menu hemat beberapa hari memakai ILP (`good_lp`), dengan relaksasi batas kalori dan angka `min_budget_needed_idr` jika budget tidak cukup.
@@ -54,6 +55,7 @@ Workspace Cargo:
 | `crates/vision` | Pra/pasca-proses YOLOv8 (letterbox, NMS), estimasi porsi, sanitasi gambar, detector HTTP dan ONNX (feature `onnx`). |
 | `crates/api` | Aplikasi Axum: routes, auth, error envelope, OpenAPI (utoipa), rate limit, layer LLM. |
 | `tools/seeder` | Migrasi, data demo (warung, menu, resep, tips), dan akun demo. |
+| `tools/importer` | Impor warung massal: `importer osm --lat --lng --radius` dan `importer csv --file places.csv`. |
 | `migrations/` | Skema PostgreSQL + PostGIS dan data referensi Medical Guard. |
 | `deploy/` | Unit systemd, skrip setup server, unit Cloudflare Tunnel. |
 
@@ -123,6 +125,8 @@ Semua lewat environment (lihat [`.env.example`](.env.example)).
 | `DETECTOR`, `DETECTOR_URL`, `MODEL_PATH`, `MODEL_LABELS` | Food scan: `none`, `http` (sidecar Python), atau `onnx`. |
 | `SCAN_UPLOAD_DIR`, `S3_*` | Penyimpanan foto: S3-compatible jika `S3_ENDPOINT` dan `S3_BUCKET` diisi, jika tidak folder lokal. |
 | `LLM_ENABLED`, `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | Asisten AI. Provider `openai` (OpenAI-compatible: Groq, OpenAI, OpenRouter, dll.) atau `anthropic`. |
+| `AREA_SYNC_ENABLED`, `OVERPASS_URL`, `AREA_SYNC_MIN_VENDORS` | Penemuan area otomatis dari API eksternal / OpenStreetMap (default mati). |
+| `GRAB_API_URL`, `GRAB_API_TOKEN` | URL dan Bearer token ke API katalog eksternal (`https://grab.nawf.dev`). |
 | `RUN_MIGRATIONS` | Jalankan migrasi saat start (default `true`). |
 
 ## Pengujian dan kualitas
@@ -146,6 +150,22 @@ cargo run -p api --bin export_openapi > docs/openapi.json
 ## Deploy
 
 Server dev berjalan di Ubuntu dengan systemd dan Cloudflare Tunnel (API hanya mendengarkan `127.0.0.1`). Binary di-cross-compile dengan `cargo zigbuild`. Langkah lengkap ada di [`deploy/README.md`](deploy/README.md).
+
+## Cakupan data dan data estimasi
+
+Ada dua tingkat data warung:
+
+| | Terverifikasi (`is_estimate: false`) | Estimasi (`is_estimate: true`) |
+|---|---|---|
+| Asal | Diisi dan dicek tim (seed/panel) | Ditemukan otomatis (OSM) atau impor CSV |
+| Menu dan harga | Nyata | Draf per jenis warung; harga adalah batas atas wajar |
+| `medical_safe` | `true` / `false` | `false` bila melanggar aturan, selain itu **`null`**, tidak pernah `true` |
+| Alergi | Disaring Medical Guard | Disaring; ditambah peringatan `estimate_allergy_check` agar user memastikan ke penjual |
+| Peringkat | Diutamakan (estimasi dikenai penalti 0,10) | Dipakai bila data terverifikasi tidak ada |
+
+Impor manual: `cargo run -p importer -- osm --lat -6.8167 --lng 110.8584 --radius 3000` atau `cargo run -p importer -- csv --file places.csv`. Untuk integrasi katalog restoran, harga menu, dan tempat makan eksternal, backend terhubung ke layanan API terpisah (`GRAB_API_URL` + `GRAB_API_TOKEN`, mis. `https://grab.nawf.dev`). Data OSM wajib mencantumkan atribusi (respons menyertakan `attribution`).
+
+Warung hasil sinkronisasi membawa `maps_url`, foto tempat, rating, jumlah ulasan, kategori, dan rentang harga. `GET /lokamakan/nearby`, `/lokamakan/vendors/{id}`, dan `/recommendations/search` mengembalikan field ini; asisten AI (`POST /ai/chat`) juga menyertakan link tempat di akhir jawabannya.
 
 ## Food scan (opsional)
 

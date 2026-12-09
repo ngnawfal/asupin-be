@@ -105,6 +105,16 @@ const A: (f64, f64) = (-6.9825, 110.4093); // campus warung cluster
 const B: (f64, f64) = (-6.9600, 110.4093); // ≈2.5 km north of A
 
 async fn food(pool: &PgPool, name: &str, tags: &[&str], yolo: Option<&str>) -> Uuid {
+    // names are unique (case-insensitive): reuse a row another fixture already created
+    if let Some(id) =
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM food_items WHERE lower(name) = lower($1)")
+            .bind(name)
+            .fetch_optional(pool)
+            .await
+            .unwrap()
+    {
+        return id;
+    }
     let id = db::new_id();
     sqlx::query(
         "INSERT INTO food_items (id, name, yolo_label, default_portion_g, kcal_per_100g, protein_per_100g, carbs_per_100g, fat_per_100g)
@@ -1597,4 +1607,395 @@ async fn chat_falls_back_to_plain_recommendations_when_the_model_fails(pool: PgP
         .post("/api/v1/ai/chat", &tok, json!({"message": "makan apa ya"}))
         .await;
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn chat_with_no_vendors_nearby_answers_honestly_without_calling_the_model(pool: PgPool) {
+    world(&pool).await;
+    // a model that always fails: the answer must not depend on it
+    let c = client_with_llm(pool, mock_llm(500, "boom".into()).await).await;
+    let (tok, _, _) = c.register("empty@x.co").await;
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "makan apa ya", "lat": KUDUS.0, "lng": KUDUS.1, "budget_idr": 20000}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    assert_eq!(d["items"].as_array().unwrap().len(), 0);
+    assert_eq!(d["ai_used"], false);
+    assert_eq!(d["has_location"], true);
+    assert_eq!(d["candidates_count"], 0);
+    assert_eq!(d["empty_reason"], "no_vendors_nearby");
+    let reply = d["reply"].as_str().unwrap();
+    assert!(reply.contains("Belum ada warung"), "{reply}");
+    assert!(!reply.contains("kandidat"), "{reply}");
+}
+
+// ---- area discovery (mock Overpass) ----------------------------------------------------------
+
+const KUDUS: (f64, f64) = (-6.8167, 110.8584); // far from every fixture vendor
+
+/// Serves a fixed Overpass JSON on `/` and counts requests.
+async fn mock_overpass(body: Value) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    let hits = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let h = hits.clone();
+    let app = Router::new().route(
+        "/",
+        axum::routing::post(move || {
+            let body = body.clone();
+            h.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async move { axum::Json(body) }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (format!("http://{addr}/"), hits)
+}
+
+fn osm_fixture() -> Value {
+    json!({"elements": [
+        {"type":"node","id":101,"lat":-6.8170,"lon":110.8590,"tags":{"name":"Warung Makan Bu Kus","amenity":"restaurant"}},
+        {"type":"node","id":102,"lat":-6.8160,"lon":110.8575,"tags":{"name":"Soto Kudus Pak No","amenity":"restaurant"}},
+        {"type":"node","id":103,"lat":-6.8180,"lon":110.8600,"tags":{"name":"Ayam Geprek Mantap","amenity":"fast_food"}},
+        {"type":"node","id":104,"lat":-6.8150,"lon":110.8570,"tags":{"name":"KFC Kudus","amenity":"fast_food"}}
+    ]})
+}
+
+async fn seed_foods_for_templates(pool: &PgPool) {
+    for (name, tags, yolo) in [
+        ("Nasi putih", &["refined_carb"][..], None),
+        ("Ayam goreng", &["fried"][..], None),
+        ("Tumis kangkung", &[][..], None),
+        ("Ayam bakar", &[][..], None),
+        ("Sayuran rebus (lalap)", &[][..], None),
+        ("Telur dadar", &["fried", "contains_egg"][..], None),
+        ("Tumis buncis", &[][..], None),
+        ("Orek tempe", &["fried"][..], None),
+        ("Tahu goreng", &["fried"][..], None),
+        ("Kuah soto", &["high_sodium"][..], None),
+        ("Ayam suwir", &[][..], None),
+        ("Telur rebus", &["contains_egg"][..], None),
+        ("Ayam geprek", &["fried", "spicy"][..], None),
+        ("Sambal bawang", &["spicy"][..], None),
+        ("Sayur bayam bening", &[][..], None),
+        ("Ikan lele goreng", &["fried", "contains_seafood"][..], None),
+    ] {
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM food_items WHERE lower(name) = lower($1))",
+        )
+        .bind(name)
+        .fetch_one(pool)
+        .await
+        .unwrap();
+        if !exists {
+            food(pool, name, tags, yolo).await;
+        }
+    }
+}
+
+async fn client_with_osm(pool: PgPool, url: String) -> Client {
+    let mut cfg = Config::for_tests();
+    cfg.area_sync_enabled = true;
+    cfg.overpass_url = url;
+    Client::with_state(AppState::new(cfg, pool).await.unwrap())
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn empty_area_is_discovered_from_osm_with_estimated_menus(pool: PgPool) {
+    seed_foods_for_templates(&pool).await;
+    world(&pool).await; // verified data far away in Semarang
+    let (url, hits) = mock_overpass(osm_fixture()).await;
+    let c = client_with_osm(pool.clone(), url).await;
+    let (tok, _, _) = c.register("osm@x.co").await; // GERD + peanut allergy
+
+    let (st, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": KUDUS.0, "lng": KUDUS.1, "meal_slot": "Siang"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    let items = d["items"].as_array().unwrap();
+    assert!(
+        !items.is_empty(),
+        "the empty area must now have recommendations: {d}"
+    );
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    for i in items {
+        assert_eq!(i["is_estimate"], true);
+        assert_eq!(i["data_source"], "osm");
+        assert!(
+            i["medical_safe"].is_null(),
+            "an estimate is never reported as safe"
+        );
+        assert!(i["maps_url"]
+            .as_str()
+            .unwrap()
+            .starts_with("https://www.google.com/maps/search/?api=1&query=-6.8"));
+        assert!(i["price_idr"].as_i64().unwrap() <= 20000);
+        assert!(i["tags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t == "Estimasi"));
+        assert!(i["tags"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|t| t != "Aman Maag"));
+        assert!(i["reason"].as_str().unwrap().contains("perkiraan"));
+        // peanut allergy: the user must be told to confirm with the seller
+        assert!(i["medical_warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["rule_key"] == "estimate_allergy_check"));
+    }
+    assert!(d["attribution"].as_str().unwrap().contains("OpenStreetMap"));
+    // KFC is not something we can estimate: skipped, and no seafood-allergy style leakage either
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM vendors WHERE source = 'osm'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 3);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM vendors WHERE name = 'KFC Kudus'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 0);
+    // vendors are unverified; menus come with grounded components
+    let unverified: i64 =
+        sqlx::query_scalar("SELECT count(*) FROM vendors WHERE source = 'osm' AND NOT verified")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!(unverified, 3);
+    let comps: i64 = sqlx::query_scalar("SELECT count(*) FROM menu_components mc JOIN menus m ON m.id = mc.menu_id WHERE m.is_estimate").fetch_one(&pool).await.unwrap();
+    assert!(comps > 10);
+
+    // second search in the same cell: no new fetch, same data
+    let (_, again) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": KUDUS.0, "lng": KUDUS.1}),
+        )
+        .await;
+    assert!(!again["data"]["items"].as_array().unwrap().is_empty());
+    assert_eq!(
+        hits.load(std::sync::atomic::Ordering::SeqCst),
+        1,
+        "a discovered cell is not fetched again"
+    );
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM vendors WHERE source = 'osm'")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 3);
+
+    // nearby / vendor detail expose the same labelling
+    let (_, nb) = c
+        .get(
+            &format!("/api/v1/lokamakan/nearby?lat={}&lng={}", KUDUS.0, KUDUS.1),
+            &tok,
+        )
+        .await;
+    let first = &nb["data"]["items"][0];
+    assert_eq!(first["data_source"], "osm");
+    assert_eq!(first["verified"], false);
+    assert!(first["maps_url"]
+        .as_str()
+        .unwrap()
+        .contains("google.com/maps"));
+    assert!(nb["data"]["attribution"].is_string());
+    let vid = first["vendor_id"].as_str().unwrap();
+    let (_, vd) = c
+        .get(&format!("/api/v1/lokamakan/vendors/{vid}"), &tok)
+        .await;
+    assert!(vd["data"]["menus"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|m| m["is_estimate"] == true));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn verified_menus_outrank_estimates_and_dense_areas_are_not_fetched(pool: PgPool) {
+    seed_foods_for_templates(&pool).await;
+    let w = world(&pool).await; // 2 vendors; min_vendors is 8 so the area still counts as sparse
+    let (url, hits) = mock_overpass(json!({"elements": [
+        {"type":"node","id":201,"lat":-6.9826,"lon":110.4094,"tags":{"name":"Warung Estimasi","amenity":"restaurant"}}
+    ]})).await;
+    let c = client_with_osm(pool.clone(), url).await;
+    let (tok, _, _) = c.register("rank@x.co").await;
+    let (_, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": A.0, "lng": A.1, "meal_slot": "Siang", "limit": 10}),
+        )
+        .await;
+    let items = v["data"]["items"].as_array().unwrap();
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
+    let est_rank: Vec<i64> = items
+        .iter()
+        .filter(|i| i["is_estimate"] == true)
+        .map(|i| i["rank"].as_i64().unwrap())
+        .collect();
+    let ver_rank: Vec<i64> = items
+        .iter()
+        .filter(|i| i["is_estimate"] == false)
+        .map(|i| i["rank"].as_i64().unwrap())
+        .collect();
+    assert!(!est_rank.is_empty() && !ver_rank.is_empty());
+    let ayam = items
+        .iter()
+        .find(|i| i["menu_id"] == w.ayam.to_string())
+        .unwrap();
+    assert_eq!(
+        ayam["medical_safe"], true,
+        "verified data keeps its verified status"
+    );
+    assert_eq!(ayam["data_source"], "manual");
+
+    // enough vendors nearby => no discovery at all
+    let mut cfg = Config::for_tests();
+    cfg.area_sync_enabled = true;
+    cfg.area_sync_min_vendors = 1;
+    let (url2, hits2) = mock_overpass(osm_fixture()).await;
+    cfg.overpass_url = url2;
+    let c2 = Client::with_state(AppState::new(cfg, pool).await.unwrap());
+    c2.post(
+        "/api/v1/recommendations/search",
+        &tok,
+        json!({"budget_idr": 20000, "lat": A.0, "lng": A.1}),
+    )
+    .await;
+    assert_eq!(hits2.load(std::sync::atomic::Ordering::SeqCst), 0);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn discovery_failure_never_breaks_the_request_and_retries_later(pool: PgPool) {
+    seed_foods_for_templates(&pool).await;
+    // a server that always fails
+    let app = Router::new().route(
+        "/",
+        axum::routing::post(|| async { StatusCode::BAD_GATEWAY }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let c = client_with_osm(pool.clone(), format!("http://{addr}/")).await;
+    let (tok, _, _) = c.register("fail@x.co").await;
+    let (st, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": KUDUS.0, "lng": KUDUS.1}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["items"].as_array().unwrap().len(), 0);
+    let (ok, secs): (bool, f64) = sqlx::query_as(
+        "SELECT ok, extract(epoch FROM fresh_until - synced_at)::float8 FROM area_syncs",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(!ok);
+    assert!(
+        secs < 3600.0,
+        "failures are retried soon, not after a month"
+    );
+    // discovery disabled (default): nothing is recorded or fetched
+    let off = Client::new(pool.clone()).await;
+    let (tok2, _, _) = off.register("off2@x.co").await;
+    off.post(
+        "/api/v1/recommendations/search",
+        &tok2,
+        json!({"budget_idr": 20000, "lat": -3.3, "lng": 102.3}),
+    )
+    .await;
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM area_syncs")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn chat_in_a_discovered_area_can_use_estimated_menus(pool: PgPool) {
+    seed_foods_for_templates(&pool).await;
+    let (url, _) = mock_overpass(osm_fixture()).await;
+    let mut cfg = Config::for_tests();
+    cfg.area_sync_enabled = true;
+    cfg.overpass_url = url;
+    cfg.llm_enabled = true;
+    cfg.llm_api_key = Some("k".into());
+    // the model picks whichever id appears first in the prompt candidates
+    let llm_app = Router::new().route(
+        "/chat/completions",
+        axum::routing::post(|axum::Json(b): axum::Json<Value>| async move {
+            let user = b["messages"][1]["content"]
+                .as_str()
+                .unwrap_or("{}")
+                .to_string();
+            let v: Value = serde_json::from_str(&user).unwrap_or(Value::Null);
+            let id = v["candidates"][0]["menu_id"].clone();
+            let reply = json!({"reply": "Coba menu ini ya.", "menu_ids": [id]}).to_string();
+            axum::Json(json!({"choices": [{"message": {"role": "assistant", "content": reply}}]}))
+        }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    cfg.llm_base_url = format!("http://{}", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, llm_app).await.unwrap() });
+    let c = Client::with_state(AppState::new(cfg, pool).await.unwrap());
+    let (tok, _, _) = c.register("chatosm@x.co").await;
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "yang murah", "lat": KUDUS.0, "lng": KUDUS.1, "budget_idr": 20000}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["ai_used"], true);
+    let items = v["data"]["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1);
+    assert_eq!(items[0]["is_estimate"], true);
+    assert!(items[0]["maps_url"]
+        .as_str()
+        .unwrap()
+        .contains("google.com/maps"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn discovery_falls_back_to_the_next_overpass_mirror(pool: PgPool) {
+    seed_foods_for_templates(&pool).await;
+    // mirror 1 is overloaded and answers HTML with 200; mirror 2 works
+    let busy = Router::new().route(
+        "/",
+        axum::routing::post(|| async { "<html>at capacity</html>" }),
+    );
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let busy_url = format!("http://{}/", l.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(l, busy).await.unwrap() });
+    let (good_url, hits) = mock_overpass(osm_fixture()).await;
+    let c = client_with_osm(pool.clone(), format!("{busy_url}, {good_url}")).await;
+    let (tok, _, _) = c.register("mirror@x.co").await;
+    let (_, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 20000, "lat": KUDUS.0, "lng": KUDUS.1}),
+        )
+        .await;
+    assert!(!v["data"]["items"].as_array().unwrap().is_empty(), "{v}");
+    assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
 }

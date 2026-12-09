@@ -18,6 +18,10 @@ pub struct MenuCandidate {
     pub open_hours: Option<Value>,
     pub address: Option<String>,
     pub vendor_photo: Option<String>,
+    pub vendor_rating: Option<f32>,
+    pub vendor_reviews: Option<i32>,
+    pub vendor_category: Option<String>,
+    pub vendor_price_range: Option<String>,
     pub verified: bool,
     pub menu_name: String,
     pub price_idr: i64,
@@ -26,15 +30,22 @@ pub struct MenuCandidate {
     pub carbs_g: f32,
     pub fat_g: f32,
     pub menu_photo: Option<String>,
+    pub is_estimate: bool,
+    pub vendor_source: String,
+    pub vendor_maps_url: Option<String>,
+    pub grab_merchant_id: Option<String>,
     pub distance_m: f64,
 }
 
 const CANDIDATE_SELECT: &str = "
 SELECT m.id AS menu_id, m.vendor_id, v.name AS vendor_name, v.type::text AS vendor_type,
        ST_Y(v.location::geometry) AS lat, ST_X(v.location::geometry) AS lng,
-       v.open_hours, v.address, v.photo_url AS vendor_photo, v.verified,
+       v.open_hours, v.address, v.photo_url AS vendor_photo,
+       v.rating::real AS vendor_rating, v.reviews_count AS vendor_reviews,
+       v.category AS vendor_category, v.price_range AS vendor_price_range, v.verified,
        m.name AS menu_name, m.price_idr, m.calories, m.protein_g, m.carbs_g, m.fat_g,
-       m.photo_url AS menu_photo,
+       m.photo_url AS menu_photo, m.is_estimate, v.source AS vendor_source, v.maps_url AS vendor_maps_url,
+       v.grab_merchant_id,
        ST_Distance(v.location, ST_SetSRID(ST_MakePoint($2, $1), 4326)::geography) AS distance_m
 FROM vendors v JOIN menus m ON m.vendor_id = v.id";
 
@@ -102,7 +113,15 @@ pub struct VendorRow {
     pub address: Option<String>,
     pub open_hours: Option<Value>,
     pub photo_url: Option<String>,
+    pub rating: Option<f32>,
+    pub reviews_count: Option<i32>,
+    pub category: Option<String>,
+    pub price_range: Option<String>,
+    pub description: Option<String>,
     pub verified: bool,
+    pub source: String,
+    pub maps_url: Option<String>,
+    pub grab_merchant_id: Option<String>,
 }
 
 pub async fn get_vendor<'e>(
@@ -111,7 +130,9 @@ pub async fn get_vendor<'e>(
 ) -> Result<Option<VendorRow>, sqlx::Error> {
     sqlx::query_as(
         "SELECT id, name, type::text AS vendor_type, ST_Y(location::geometry) AS lat,
-                ST_X(location::geometry) AS lng, address, open_hours, photo_url, verified
+                ST_X(location::geometry) AS lng, address, open_hours, photo_url,
+                rating::real AS rating, reviews_count, category, price_range, description,
+                verified, source, maps_url, grab_merchant_id
          FROM vendors WHERE id = $1",
     )
     .bind(id)
@@ -131,10 +152,11 @@ pub struct MenuRow {
     pub fat_g: f32,
     pub photo_url: Option<String>,
     pub is_available: bool,
+    pub is_estimate: bool,
 }
 
 const MENU_COLS: &str =
-    "id, vendor_id, name, price_idr, calories, protein_g, carbs_g, fat_g, photo_url, is_available";
+    "id, vendor_id, name, price_idr, calories, protein_g, carbs_g, fat_g, photo_url, is_available, is_estimate";
 
 pub async fn vendor_menus<'e>(
     db: impl PgExecutor<'e>,

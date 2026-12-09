@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::{
     auth::AuthUser,
     ctx::{self, UserCtx},
-    dto::{warnings, NutritionDto, WarningDto, DISCLAIMER},
+    dto::{maps_url, warnings, NutritionDto, WarningDto, DISCLAIMER},
     error::AppError,
     guard::MenuTags,
     response::{ok, ApiResponse, ApiResult},
@@ -58,6 +58,11 @@ pub struct NearbyQuery {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct VendorSummary {
     pub vendor_id: Uuid,
+    /// `manual` (our verified data) | `osm` | `csv` | `google` | `grab`.
+    pub data_source: String,
+    /// GrabFood merchant id when this restaurant is also matched/enriched with GrabFood.
+    pub grab_merchant_id: Option<String>,
+    pub maps_url: String,
     pub name: String,
     #[schema(example = "warteg")]
     pub vendor_type: String,
@@ -68,6 +73,13 @@ pub struct VendorSummary {
     pub is_open_now: bool,
     pub address: Option<String>,
     pub photo_url: Option<String>,
+    /// Google Maps rating (0–5), `null` when the source has none.
+    pub rating: Option<f32>,
+    pub reviews_count: Option<i32>,
+    /// Google Maps category, e.g. `"Warung makan"`.
+    pub category: Option<String>,
+    /// Google Maps price bucket, e.g. `"Rp1–25.000"`.
+    pub price_range: Option<String>,
     pub verified: bool,
     /// Cheapest matching menu.
     pub min_price_idr: i64,
@@ -84,12 +96,15 @@ pub struct NearbyData {
     pub items: Vec<VendorSummary>,
     pub next_cursor: Option<String>,
     pub searched_radius_m: u32,
+    pub attribution: Option<&'static str>,
     pub disclaimer: &'static str,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
 pub struct MenuDto {
     pub menu_id: Uuid,
+    /// Auto-estimated composition and price (not verified).
+    pub is_estimate: bool,
     pub name: String,
     pub price_idr: i64,
     pub nutrition: NutritionDto,
@@ -110,18 +125,28 @@ pub struct LocationQuery {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct VendorDetail {
     pub vendor_id: Uuid,
+    pub data_source: String,
+    pub grab_merchant_id: Option<String>,
+    pub maps_url: String,
     pub name: String,
     pub vendor_type: String,
     pub lat: f64,
     pub lng: f64,
     pub address: Option<String>,
     pub photo_url: Option<String>,
+    pub rating: Option<f32>,
+    pub reviews_count: Option<i32>,
+    pub category: Option<String>,
+    pub price_range: Option<String>,
+    pub description: Option<String>,
     pub verified: bool,
     pub is_open_now: bool,
     pub open_hours: Option<serde_json::Value>,
     pub distance_m: Option<u32>,
     pub walk_minutes: Option<u32>,
     pub menus: Vec<MenuDto>,
+    /// Live GrabFood full menu (categories, dish photos, discounted prices) when matched to GrabFood.
+    pub grab_menu: Option<crate::grab::GrabMenu>,
     pub disclaimer: &'static str,
 }
 
@@ -199,6 +224,31 @@ fn parse_filters(tags: Option<&str>) -> Result<Filters, AppError> {
     Ok(f)
 }
 
+/// Maximum Medical Guard penalty still allowed under LokaMakan's `safe_only` ("Hanya Aman Medis")
+/// filter. Mild portion cautions (e.g. `limit_refined_carb` = 0.3 for white rice with diabetes, or
+/// single `limit_fried` = 0.2 for GERD) are kept so users with diabetes/multiple conditions still
+/// see practical nearby meals, while hard exclusions (`Exclude`) and strong triggers (`>= 0.5`,
+/// e.g. spicy 0.6, acidic 0.5, high sodium 0.5, high purine 0.6, saturated fat 0.5, or stacked
+/// penalties) are filtered out.
+const SAFE_ONLY_MAX_PENALTY: f32 = 0.5;
+
+/// Evaluates whether a menu passes LokaMakan's `safe_only` ("Hanya Aman Medis") filter.
+fn passes_safe_only(
+    a: &domain::medical::MenuAssessment,
+    is_estimate: bool,
+    has_components: bool,
+    user_has_medical: bool,
+) -> bool {
+    if a.is_excluded() || a.penalty >= SAFE_ONLY_MAX_PENALTY {
+        return false;
+    }
+    if is_estimate {
+        has_components || !user_has_medical
+    } else {
+        a.medical_safe == Some(true)
+    }
+}
+
 pub(crate) fn menu_dto(
     uctx: &UserCtx,
     m: &db::lokamakan::MenuRow,
@@ -216,6 +266,7 @@ pub(crate) fn menu_dto(
     );
     MenuDto {
         menu_id: m.id,
+        is_estimate: m.is_estimate,
         name: m.name.clone(),
         price_idr: m.price_idr,
         nutrition: NutritionDto::new(m.calories, m.protein_g, m.carbs_g, m.fat_g),
@@ -258,10 +309,14 @@ async fn nearby(
         .transpose()?
         .unwrap_or(0);
     let filters = parse_filters(q.tags.as_deref())?;
+    crate::coverage::ensure_area(&state, q.lat, q.lng, radius).await;
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
     let rules = state.rules();
 
     let query = q.q.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if let Some(q_str) = query {
+        crate::coverage::ensure_query(&state, q.lat, q.lng, radius, q_str).await;
+    }
     let cands = db::lokamakan::menu_candidates(
         &state.db,
         q.lat,
@@ -295,8 +350,16 @@ async fn nearby(
         if filters.budget && c.price_idr > 15_000 {
             continue;
         }
-        let a = tags.assess(&rules, &uctx.medical, c.menu_id);
-        if a.is_excluded() || (q.safe_only && a.medical_safe != Some(true)) {
+        let a = tags.assess(&rules, &uctx.medical, c.menu_id, c.is_estimate);
+        if a.is_excluded()
+            || (q.safe_only
+                && !passes_safe_only(
+                    &a,
+                    c.is_estimate,
+                    tags.has_components(c.menu_id),
+                    !uctx.medical.is_empty(),
+                ))
+        {
             continue;
         }
         if !groups.contains_key(&c.vendor_id) {
@@ -332,8 +395,15 @@ async fn nearby(
                     }
                 }
             }
+            let photo = first
+                .vendor_photo
+                .clone()
+                .or_else(|| menus.iter().find_map(|(c, _)| c.menu_photo.clone()));
             VendorSummary {
                 vendor_id: *vid,
+                data_source: first.vendor_source.clone(),
+                grab_merchant_id: first.grab_merchant_id.clone(),
+                maps_url: maps_url(first.lat, first.lng, first.vendor_maps_url.as_deref()),
                 name: first.vendor_name.clone(),
                 vendor_type: first.vendor_type.clone(),
                 lat: first.lat,
@@ -342,7 +412,11 @@ async fn nearby(
                 walk_minutes: recommend::walk_minutes(first.distance_m as f32),
                 is_open_now: is_open_at(first.open_hours.as_ref(), local),
                 address: first.address.clone(),
-                photo_url: first.vendor_photo.clone(),
+                photo_url: photo,
+                rating: first.vendor_rating,
+                reviews_count: first.vendor_reviews,
+                category: first.vendor_category.clone(),
+                price_range: first.vendor_price_range.clone(),
                 verified: first.verified,
                 min_price_idr: min_price,
                 menu_count: menus.len(),
@@ -351,13 +425,24 @@ async fn nearby(
             }
         })
         .collect();
+    let items_osm = items.iter().any(|i| i.data_source == "osm");
+    let items_grab = items
+        .iter()
+        .any(|i| i.data_source == "grab" || i.grab_merchant_id.is_some());
     let total = items.len();
     items = items.into_iter().skip(offset).take(limit).collect();
     let next_cursor = (offset + limit < total).then(|| encode_cursor(offset + limit));
+    let attribution = match (items_osm, items_grab) {
+        (true, true) => Some("Data peta © kontributor OpenStreetMap · Data menu & harga dari GrabFood."),
+        (false, true) => Some(crate::grab::ATTRIBUTION),
+        (true, false) => Some(crate::dto::OSM_ATTRIBUTION),
+        (false, false) => None,
+    };
     ok(NearbyData {
         items,
         next_cursor,
         searched_radius_m: radius,
+        attribution,
         disclaimer: DISCLAIMER,
     })
 }
@@ -378,16 +463,35 @@ async fn vendor_detail(
     Query(loc): Query<LocationQuery>,
 ) -> ApiResult<VendorDetail> {
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
-    let v = db::lokamakan::get_vendor(&state.db, id)
+    let mut v = db::lokamakan::get_vendor(&state.db, id)
         .await?
         .ok_or(AppError::NotFound("Warung"))?;
+    let grab_menu = match v.grab_merchant_id.as_deref() {
+        Some(gid) => {
+            let gm = crate::coverage::sync_grab_menu(&state, v.id, gid, v.lat, v.lng).await;
+            // Reload vendor after Grab sync so fresh address/photo/price_range show immediately.
+            if gm.is_some() {
+                if let Ok(Some(fresh_v)) = db::lokamakan::get_vendor(&state.db, id).await {
+                    v = fresh_v;
+                }
+            }
+            gm
+        }
+        None => None,
+    };
     let menus = db::lokamakan::vendor_menus(&state.db, id).await?;
     let ids: Vec<Uuid> = menus.iter().map(|m| m.id).collect();
     let tags = MenuTags::load(&state, &ids).await?;
     let rules = state.rules();
     let menus: Vec<MenuDto> = menus
         .iter()
-        .map(|m| menu_dto(&uctx, m, &tags.assess(&rules, &uctx.medical, m.id)))
+        .map(|m| {
+            menu_dto(
+                &uctx,
+                m,
+                &tags.assess(&rules, &uctx.medical, m.id, m.is_estimate),
+            )
+        })
         .collect();
     let distance = match (loc.lat, loc.lng) {
         (Some(lat), Some(lng)) => {
@@ -398,18 +502,27 @@ async fn vendor_detail(
     };
     ok(VendorDetail {
         vendor_id: v.id,
+        data_source: v.source.clone(),
+        grab_merchant_id: v.grab_merchant_id,
+        maps_url: maps_url(v.lat, v.lng, v.maps_url.as_deref()),
         name: v.name,
         vendor_type: v.vendor_type,
         lat: v.lat,
         lng: v.lng,
         address: v.address,
         photo_url: v.photo_url,
+        rating: v.rating,
+        reviews_count: v.reviews_count,
+        category: v.category,
+        price_range: v.price_range,
+        description: v.description,
         verified: v.verified,
         is_open_now: is_open_at(v.open_hours.as_ref(), uctx.local_now()),
         open_hours: v.open_hours,
         distance_m: distance.map(|d| d.round() as u32),
         walk_minutes: distance.map(|d| recommend::walk_minutes(d as f32)),
         menus,
+        grab_menu,
         disclaimer: DISCLAIMER,
     })
 }
@@ -436,7 +549,7 @@ async fn menu_detail(
         .await?
         .ok_or(AppError::NotFound("Warung"))?;
     let tags = MenuTags::load(&state, &[m.id]).await?;
-    let a = tags.assess(&state.rules(), &uctx.medical, m.id);
+    let a = tags.assess(&state.rules(), &uctx.medical, m.id, m.is_estimate);
     let components = db::lokamakan::menu_components(&state.db, m.id)
         .await?
         .into_iter()
@@ -452,4 +565,79 @@ async fn menu_detail(
         components,
         disclaimer: DISCLAIMER,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use domain::medical::{GuardAction, GuardWarning, MenuAssessment};
+
+    fn warn(key: &str, action: GuardAction) -> GuardWarning {
+        GuardWarning {
+            condition: "gerd".into(),
+            rule_key: key.into(),
+            message: "msg".into(),
+            action,
+        }
+    }
+
+    #[test]
+    fn safe_only_keeps_clean_estimated_and_verified_menus_but_drops_warnings() {
+        let verified_clean = MenuAssessment {
+            medical_safe: Some(true),
+            penalty: 0.0,
+            warnings: vec![],
+        };
+        assert!(passes_safe_only(&verified_clean, false, true, true));
+
+        let verified_no_data = MenuAssessment {
+            medical_safe: None,
+            penalty: 0.0,
+            warnings: vec![],
+        };
+        assert!(!passes_safe_only(&verified_no_data, false, false, true));
+
+        let verified_spicy = MenuAssessment {
+            medical_safe: Some(true),
+            penalty: 0.6,
+            warnings: vec![warn("avoid_spicy", GuardAction::Penalize)],
+        };
+        assert!(!passes_safe_only(&verified_spicy, false, true, true));
+
+        let est_clean = MenuAssessment {
+            medical_safe: None,
+            penalty: 0.0,
+            warnings: vec![],
+        };
+        assert!(passes_safe_only(&est_clean, true, true, true));
+
+        // Mild portion caution (e.g. white rice refined_carb 0.3 for diabetes) still passes.
+        let est_mild_diabetes_rice = MenuAssessment {
+            medical_safe: None,
+            penalty: 0.3,
+            warnings: vec![warn("limit_refined_carb", GuardAction::Penalize)],
+        };
+        assert!(passes_safe_only(&est_mild_diabetes_rice, true, true, true));
+
+        let est_allergy_reminder = MenuAssessment {
+            medical_safe: None,
+            penalty: 0.0,
+            warnings: vec![warn("estimate_allergy_check", GuardAction::Warn)],
+        };
+        assert!(passes_safe_only(&est_allergy_reminder, true, true, true));
+
+        let est_spicy = MenuAssessment {
+            medical_safe: None,
+            penalty: 0.6,
+            warnings: vec![warn("avoid_spicy", GuardAction::Penalize)],
+        };
+        assert!(!passes_safe_only(&est_spicy, true, true, true));
+
+        let excluded = MenuAssessment {
+            medical_safe: Some(false),
+            penalty: 0.0,
+            warnings: vec![warn("allergen_peanut", GuardAction::Exclude)],
+        };
+        assert!(!passes_safe_only(&excluded, true, true, true));
+    }
 }

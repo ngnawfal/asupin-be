@@ -50,3 +50,1147 @@ Roti tawar,CR020,roti_tawar,50,265,8.0,50.0,3.5,refined_carb
 Pisang ambon,FR001,pisang,100,99,1.2,25.8,0.2,
 Oatmeal instan,CR030,,40,380,13.0,67.0,7.0,
 Selai kacang,NT002,,20,590,25.0,20.0,50.0,contains_peanut
+"Beras giling, mentah (Rice, raw)",TKPI_0001,,150,357.0,8.4,77.1,1.7,
+"Beras giling var pelita, mentah (Rice, raw)",TKPI_0002,,150,369.0,9.5,77.1,1.4,
+"Beras giling var rojolele, mentah (Rice. Raw)",TKPI_0003,,150,357.0,8.4,77.1,1.7,contains_seafood
+"Beras hitam, mentah (Rice, raw)",TKPI_0004,,150,351.0,8.0,76.9,1.3,
+"Beras jagung kuning, kering, mentah (Corn, yellow",TKPI_0005,,150,358.0,5.5,82.7,0.1,
+"Beras jagung putih, kering, mentah (Corn, white, died, crushed, raw)",TKPI_0006,,150,307.0,4.8,71.8,0.1,
+"Beras ketan hitam tumbuk, mentah (Glutinous rice, black, husk,raw)",TKPI_0007,,150,360.0,8.0,74.5,2.3,
+"Beras ketan putih tumbuk, mentah (Glutinous rice, white, husk,raw)",TKPI_0008,,150,361.0,7.4,78.4,0.8,
+"Beras ladang, mentah (Rice, raw)",TKPI_0009,,150,376.0,7.5,78.0,3.8,
+"Beras menir, mentah (Rice, crushed, raw)",TKPI_0010,,150,362.0,7.7,73.0,4.4,
+"Beras parboiled (Rice, parboiled)",TKPI_0011,,150,353.0,6.8,80.0,0.6,
+"Beras tumbuk, mentah (Rice with husk, raw)",TKPI_0012,,150,354.0,7.8,79.9,0.4,
+"Beras tumbuk merah, mentah (Rice, brown with husk, raw)",TKPI_0013,,150,352.0,7.3,76.2,0.9,
+"Cantel, mentah (Sorghum, raw)",TKPI_0014,,150,366.0,11.0,73.0,3.3,
+"Jagung muda, kuning, mentah (Corn,baby, yellow, raw)",TKPI_0015,,150,147.0,5.1,31.5,0.7,
+"Jagung kuning pipil, kering, mentah (Corn, yellow, raw)",TKPI_0016,,150,366.0,9.8,69.1,7.3,
+"Jagung pipil var. harapan, kering (Corn, dried, raw)",TKPI_0017,,150,367.0,6.2,76.2,5.1,
+"Jagung pipil var. metro, kering (Corn, dried, raw)",TKPI_0018,,150,368.0,5.5,78.0,4.6,
+"Jali, mentah (Job's tear/adlay, raw)",TKPI_0019,,150,324.0,11.0,61.0,4.0,
+"Jawawut, mentah (Italian millet, raw)",TKPI_0020,,150,364.0,9.7,73.4,3.5,
+"Jampang huma, mentah (Ragi millet, raw)",TKPI_0021,,150,350.0,6.2,78.2,1.4,
+Nasi,TKPI_0022,,150,180.0,3.0,39.8,0.3,
+Nasi tim,TKPI_0023,,150,120.0,2.4,26.0,0.4,
+Tapai beras,TKPI_0024,,150,99.0,1.7,22.4,0.3,
+"Tepung beras, mentah",TKPI_0025,,150,353.0,7.0,80.0,0.5,
+Nasi beras merah,TKPI_0026,,150,149.0,2.8,32.5,0.4,
+"Bihun, mentah",TKPI_0027,,150,348.0,4.7,82.1,0.1,refined_carb
+Bihun goreng instan,TKPI_0028,,150,381.0,6.1,80.3,3.9,high_sodium;fried;refined_carb
+"Bihun Jagung, mentah",TKPI_0029,,150,354.0,0.5,87.4,0.3,refined_carb
+Nasi jagung,TKPI_0030,,150,357.0,8.8,79.5,0.5,
+"Jagung muda, rebus",TKPI_0031,,150,142.0,5.0,30.3,0.7,
+"Jagung kuning, tepung",TKPI_0032,,150,355.0,9.2,73.7,3.9,
+"Jagung kuning pipil, rebus",TKPI_0033,,150,154.0,3.8,28.4,3.5,
+Tepung jagung putih,TKPI_0034,,150,355.0,9.2,73.7,3.9,
+Ketupat ketan,TKPI_0035,,150,212.0,4.0,38.6,4.6,refined_carb
+"Ketan hitam, matang",TKPI_0036,,150,181.0,4.0,37.3,1.2,
+Tapai ketan hitam,TKPI_0037,,150,166.0,3.8,34.4,1.0,
+"Ketan putih, matang",TKPI_0038,,150,163.0,3.0,35.7,0.4,
+Tapai ketan putih,TKPI_0039,,150,172.0,3.0,37.5,0.5,
+"Maizena, tepung",TKPI_0040,,150,341.0,0.3,85.0,0.0,
+"Makaroni, mentah",TKPI_0041,,150,353.0,8.7,78.7,0.4,refined_carb
+Mi basah,TKPI_0042,,200,88.0,0.6,14.0,3.3,
+Mi kering,TKPI_0043,,200,339.0,10.0,6.3,1.7,high_sodium
+Misoa,TKPI_0044,,150,345.0,8.5,78.0,2.2,high_sodium
+Roti putih,TKPI_0045,,150,248.0,8.0,50.0,1.2,high_sodium;refined_carb
+Tepung terigu,TKPI_0046,,150,333.0,9.0,77.2,1.0,high_purine;refined_carb;contains_seafood
+Amparan tatak,TKPI_0047,,150,191.0,1.3,34.0,5.5,
+"Apang kukus, kue",TKPI_0048,,150,202.0,3.0,46.7,0.3,
+"Apem, kue",TKPI_0049,,150,148.0,2.0,33.9,0.5,
+Biskuit,TKPI_0050,,150,458.0,6.9,75.1,14.4,
+"Bakpia, kue",TKPI_0051,,150,272.0,8.7,44.1,6.7,
+Bakwan,TKPI_0052,,150,280.0,8.2,39.0,10.2,fried
+Bantal,TKPI_0053,,150,190.0,3.3,43.5,0.3,
+Baruasa,TKPI_0054,,150,417.0,6.5,79.3,8.2,
+Batar daan,TKPI_0055,,150,107.0,2.2,19.6,2.2,
+Bika ambon,TKPI_0056,,150,199.0,2.1,44.4,1.5,
+Bingka,TKPI_0057,,150,273.0,5.3,39.1,10.6,
+Bobengka,TKPI_0058,,150,225.0,5.3,45.2,2.6,
+Bolu peca,TKPI_0059,,150,197.0,3.3,35.6,4.6,
+Brem,TKPI_0060,,150,249.0,3.4,58.0,0.4,
+Bubur tinotuan (Manado),TKPI_0061,,200,156.0,2.3,15.6,0.2,high_sodium
+Cake tape,TKPI_0062,,150,323.0,4.9,50.1,11.5,
+Cangkuning,TKPI_0063,,150,204.0,2.8,31.4,7.5,
+Dodol bali,TKPI_0064,,150,298.0,3.7,65.9,2.1,high_sugar
+Dodol galamai,TKPI_0065,,150,348.0,0.4,76.1,3.8,high_sugar
+Dodol kedondong,TKPI_0066,,150,331.0,1.9,63.8,7.6,high_sugar;acidic
+Dodol manado,TKPI_0067,,150,373.0,4.3,51.9,16.5,high_sugar
+Emping beras,TKPI_0068,,25,403.0,10.6,85.3,2.2,high_purine
+Gemblong,TKPI_0069,,150,274.0,1.7,55.5,5.4,
+Gendar goreng,TKPI_0070,,150,407.0,6.4,32.0,28.2,high_saturated_fat;fried
+Intip goreng,TKPI_0071,,150,474.0,7.6,62.3,21.6,high_saturated_fat;fried
+Jagung gerontol,TKPI_0072,,150,156.0,2.7,33.3,1.3,
+Jagung titi,TKPI_0073,,150,374.0,9.4,79.1,2.2,
+Japilus,TKPI_0074,,150,500.0,1.2,67.3,25.1,high_saturated_fat
+Kakicak,TKPI_0075,,150,296.0,3.4,36.7,15.1,
+Kambose,TKPI_0076,,150,164.0,3.0,32.6,2.4,
+Kapusa,TKPI_0077,,150,158.0,4.4,27.8,3.2,
+Keddo bodong,TKPI_0078,,150,290.0,4.6,55.2,5.7,
+"Kelepon, kue",TKPI_0079,,150,215.0,3.7,41.8,3.7,
+Kereput,TKPI_0080,,150,580.0,4.8,51.1,39.6,high_saturated_fat
+Ketoprak,TKPI_0081,,150,153.0,7.9,13.0,7.7,contains_peanut
+Ketupat kandangan,TKPI_0082,,150,109.0,2.2,13.4,5.2,refined_carb
+Koya,TKPI_0083,,150,366.0,4.2,77.5,4.3,
+Koya mirasa,TKPI_0084,,150,370.0,8.0,82.2,1.0,
+Koyabu,TKPI_0085,,150,241.0,3.4,47.2,4.3,
+Kue ali,TKPI_0086,,150,440.0,3.8,64.5,18.5,
+Kue bangen,TKPI_0087,,150,442.0,3.3,74.2,14.7,
+Kue gelang,TKPI_0088,,150,448.0,5.8,70.0,16.1,
+Kue jahe,TKPI_0089,,150,425.0,1.6,84.6,8.8,
+Kue kelapa,TKPI_0090,,150,591.0,5.6,47.5,42.1,high_saturated_fat
+Kue koa,TKPI_0091,,150,340.0,4.8,79.3,0.4,
+Kue ku temu,TKPI_0092,,150,214.0,3.5,49.6,0.2,
+Kue lumpur,TKPI_0093,,150,291.0,3.6,44.1,11.1,
+Kue pelita,TKPI_0094,,150,141.0,5.3,17.6,5.5,
+Kue putu cangkir,TKPI_0095,,150,304.0,5.3,54.9,7.0,
+Kue sus,TKPI_0096,,150,221.0,7.5,24.8,10.2,
+Kue timphan,TKPI_0097,,150,247.0,2.9,49.5,4.2,
+Laksa/Putu mayang,TKPI_0098,,150,121.0,1.7,21.1,3.4,
+Lapis legit,TKPI_0099,,150,389.0,6.6,55.5,15.7,
+Lupis ketan,TKPI_0100,,150,164.0,1.8,34.5,2.1,
+Manan samin,TKPI_0101,,150,379.0,3.4,50.6,18.1,
+Martabak india,TKPI_0102,,150,153.0,4.5,24.3,4.2,
+Martabak mesir,TKPI_0103,,150,278.0,5.1,45.0,8.6,
+Masekat,TKPI_0104,,150,369.0,2.1,74.1,7.0,
+Mie aceh rebus,TKPI_0105,,200,113.0,3.0,18.1,3.2,refined_carb
+Mie ayam,TKPI_0106,,200,102.0,6.2,10.5,3.9,refined_carb
+Mie bakso,TKPI_0107,,200,114.0,5.3,16.4,3.0,high_sodium;refined_carb
+Mie celon,TKPI_0108,,200,102.0,3.0,17.8,2.1,high_sodium;refined_carb
+Mie pangsit basah,TKPI_0109,,200,105.0,5.9,9.4,4.9,high_sodium;refined_carb
+Nasi gemuk,TKPI_0110,,150,192.0,3.8,24.4,8.8,
+Nasi gurih,TKPI_0111,,150,190.0,4.7,26.0,7.5,
+Nasi minyak,TKPI_0112,,15,207.0,3.5,37.1,5.0,
+Nasi rames,TKPI_0113,,150,155.0,10.3,19.1,4.2,
+Nopia spesial,TKPI_0114,,150,387.0,5.3,74.3,7.6,
+Onde-onde,TKPI_0115,,150,336.0,4.0,57.9,9.8,
+Padamaran,TKPI_0116,,150,171.0,3.9,18.8,8.9,
+Pastel,TKPI_0117,,150,307.0,4.5,42.4,13.3,
+Pulut,TKPI_0118,,150,216.0,2.6,44.4,3.1,
+Pundut nasi,TKPI_0119,,150,104.0,1.9,15.1,4.1,
+Putri hijau,TKPI_0120,,150,189.0,5.4,37.2,2.1,
+Putri selat,TKPI_0121,,150,163.0,2.2,23.8,6.5,
+Putu sopa,TKPI_0122,,200,215.0,3.3,41.1,4.1,
+Renggi goreng,TKPI_0123,,150,471.0,4.7,64.1,21.8,high_saturated_fat;fried
+Roti boong,TKPI_0124,,150,341.0,5.5,43.3,16.2,
+Roti warna sawo matang,TKPI_0125,,150,249.0,7.9,49.7,1.5,high_sodium
+Sarimuka,TKPI_0126,,150,166.0,2.3,32.9,2.8,
+Spaghetti,TKPI_0127,,150,139.0,7.4,22.6,2.1,
+Srikaya ketan,TKPI_0128,,150,265.0,2.7,49.1,6.4,
+Sunduk lawang,TKPI_0129,,150,181.0,1.9,32.4,1.3,
+Suwir-suwir,TKPI_0130,,150,347.0,0.5,84.2,0.9,
+Tipa-tipa,TKPI_0131,,150,355.0,6.2,79.8,1.2,
+Wajit camilan,TKPI_0132,,150,303.0,6.3,63.3,2.7,
+Widaran,TKPI_0133,,150,424.0,1.3,80.7,10.7,
+Wingko babat,TKPI_0134,,150,355.0,3.2,51.4,15.1,high_purine
+Yangko,TKPI_0135,,150,254.0,3.0,58.1,1.1,
+"Arrowroot, segar (Arrowroot, fresh)",TKPI_0136,,100,102.0,1.0,24.1,0.2,
+"Batatas gembili, segar (Lesser yam, fresh)",TKPI_0137,,100,76.0,1.1,16.0,0.9,
+"Batatas kelapa, ubi, segar",TKPI_0138,,100,89.0,1.1,21.0,0.1,
+"Belitung, talas, segar (Taro, belitung, steamed)",TKPI_0139,,100,145.0,1.2,34.2,0.4,
+"Bengkuang, segar (Yam bean, fresh)",TKPI_0140,,100,59.0,1.4,12.8,0.2,
+"Bentul (Komba),  talas, segar (Taro, bentul, fresh)",TKPI_0141,,100,98.0,1.6,20.9,0.7,
+"Gadeng/Gadung, kering (Asiatic bitter yam, fresh)",TKPI_0142,,100,322.0,2.4,76.6,0.6,
+"Gadung, ubi, segar (Asiatic bitter yam, fresh)",TKPI_0143,,100,100.0,0.9,23.5,0.3,
+"Ganyong, segar (Canna, fresh)",TKPI_0144,,100,77.0,0.6,18.4,0.2,
+"Gembili, ubi, segar (Lesser yam, fresh)",TKPI_0145,,100,131.0,1.1,31.3,0.2,
+"Hofa/Ubi hutan, segar",TKPI_0146,,100,127.0,1.2,29.5,0.5,
+"Kaburan, ubi, segar (Lesser yam, fresh)",TKPI_0147,,100,133.0,1.0,32.2,0.2,
+"Kentang, segar (Yam, fresh)",TKPI_0148,,100,62.0,2.1,13.5,0.2,
+"Kentang hitam, segar (Madagascar potato, fresh)",TKPI_0149,,100,142.0,0.9,33.7,0.4,
+"Keribang, ubi, segar",TKPI_0150,,100,137.0,1.3,29.8,1.1,
+"Ketela pohon/ singkong, segar (Cassava, fresh)",TKPI_0151,,100,154.0,1.0,36.8,0.3,
+Lepok/Ubi rumput,TKPI_0152,,100,181.0,2.8,39.8,1.2,
+"Sagu aren, kering (Sugar palm, dried)",TKPI_0153,,100,355.0,0.6,85.6,1.1,
+"Sagu aren, segar (Sugar palm, fresh)",TKPI_0154,,100,231.0,0.6,56.6,0.2,
+"Sagu kasbi segar (Cassava  starch, fresh)",TKPI_0155,,100,230.0,0.6,56.5,0.2,
+Sagu lempeng (Sago palm),TKPI_0156,,100,347.0,0.9,85.2,0.3,
+"Sagu singkong, kering (Cassava, starch, dried)",TKPI_0157,,100,362.0,0.5,86.9,0.3,
+"Sente, talas, segar (Giant taro, fresh)",TKPI_0158,,100,353.0,0.7,84.7,0.2,
+"Suweg, talas, segar (Elephant yam)",TKPI_0159,,100,74.0,1.4,17.2,0.1,
+"Talas bogor, segar (Taro, bogor, fresh)",TKPI_0160,,100,108.0,1.4,25.0,0.4,
+"Talas pontianak, segar (Taro, pontianak, fresh)",TKPI_0161,,100,163.0,2.3,36.4,0.5,
+"Talas viqueque, segar",TKPI_0162,,100,115.0,1.8,25.9,0.5,
+"Ubi jalar, kuning, segar (Sweet potato, yellowish, fresh)",TKPI_0163,,100,119.0,0.5,25.1,0.4,
+"Ubi jalar manis, segar (Cassava starch, fresh)",TKPI_0164,,100,83.0,1.5,18.8,0.2,
+"Ubi jalar merah, segar (Sweet potato, redish, fresh)",TKPI_0165,,100,151.0,1.6,35.4,0.3,
+"Ubi jalar putih, segar (Sweet potato, whitish, fresh)",TKPI_0166,,100,88.0,0.4,20.6,0.4,
+Ubi jalar tinta/ kemayung,TKPI_0167,,100,108.0,0.5,25.6,0.4,
+"Umbi Uwi, segar",TKPI_0168,,100,120.0,2.8,82.3,0.5,
+"Batatas kelapa, ubi, bakar",TKPI_0169,,100,110.0,1.4,23.4,1.1,
+"Batatas kelapa, ubi, kukus",TKPI_0170,,100,92.0,1.2,21.0,0.3,
+"Batatas tali, ubi, rebus",TKPI_0171,,100,182.0,2.4,42.2,0.4,
+"Belitung, talas, kukus",TKPI_0172,,100,145.0,1.2,34.2,0.4,
+"Bentul, talas, kukus",TKPI_0173,,100,71.0,2.3,15.4,0.3,
+"Gadung, ubi, kukus",TKPI_0174,,100,88.0,0.6,20.9,0.3,
+"Ganyong, rebus",TKPI_0175,,100,100.0,0.8,23.8,0.2,
+Ketela pohon/singkong kukus,TKPI_0176,,100,153.0,1.2,36.4,0.3,
+"Suweg, talas, kukus",TKPI_0177,,100,93.0,1.5,21.9,0.1,
+"Talas bogor, kukus",TKPI_0178,,100,120.0,1.5,28.2,0.3,
+"Ubi jalar, kuning, kukus",TKPI_0179,,100,100.0,0.7,23.8,0.3,
+Ubi jalar tinta/ kemayung kukus,TKPI_0180,,100,165.0,0.9,39.8,0.2,
+Bagea kelapa asin,TKPI_0181,,100,450.0,3.2,78.1,13.9,high_sodium
+Bagea kelapa manis,TKPI_0182,,100,452.0,1.3,80.6,13.8,
+Bagea kenari asin,TKPI_0183,,100,529.0,3.2,63.6,29.1,high_sodium;high_saturated_fat
+Bagea kenari manis,TKPI_0184,,100,523.0,3.2,64.2,28.2,high_saturated_fat
+Bagea kw 1,TKPI_0185,,100,416.0,6.5,76.3,9.4,
+Bagea kw 2,TKPI_0186,,100,382.0,0.3,87.2,3.5,
+Beras Cerdas,TKPI_0187,,100,350.0,2.7,82.3,1.1,
+Beras ganyong,TKPI_0188,,100,364.0,3.4,86.3,0.7,
+Beras Siger,TKPI_0189,,100,344.0,1.1,28.3,0.2,
+Biji nangka/Biji salak,TKPI_0190,,100,262.0,2.3,51.1,5.4,
+Bubur sagu,TKPI_0191,,200,167.0,0.2,33.0,4.0,
+Cassavastick,TKPI_0192,,100,460.0,0.8,17.2,18.7,
+Ceriping getuk singkong,TKPI_0193,,100,462.0,1.2,67.7,20.7,high_saturated_fat
+Gatot,TKPI_0194,,100,347.0,1.3,83.8,0.7,
+Geblek,TKPI_0195,,100,195.0,0.4,44.4,1.7,
+Getuk goreng,TKPI_0196,,100,360.0,1.3,74.3,6.4,fried
+Getuk singkong,TKPI_0197,,100,204.0,0.5,47.4,1.4,
+Gurandil,TKPI_0198,,100,218.0,0.5,48.5,2.5,
+Kabuto,TKPI_0199,,100,250.0,2.6,35.4,2.5,
+Kapurung,TKPI_0200,,100,41.0,2.0,7.8,0.3,
+Kecimpring singkong goreng,TKPI_0201,,100,464.0,1.2,73.0,18.6,fried
+Keremes,TKPI_0202,,100,475.0,1.6,64.4,25.2,high_saturated_fat
+Keripik gadung,TKPI_0203,,25,446.0,2.8,76.0,14.5,fried
+Keripik kentang,TKPI_0204,,25,448.0,2.7,67.1,18.8,high_sodium;fried
+Keripik singkong,TKPI_0205,,25,478.0,0.9,72.0,20.7,high_saturated_fat;fried
+Keripik singkong berbumbu,TKPI_0206,,15,481.0,2.2,73.6,19.7,fried
+Keripik ubi,TKPI_0207,,25,486.0,0.2,67.6,23.9,high_saturated_fat;fried
+Kerupuk cumi goreng,TKPI_0208,,25,444.0,6.9,71.3,14.6,high_sodium;fried;high_purine;contains_seafood
+Kerupuk kemplang  (ikan) mentah,TKPI_0209,,25,325.0,1.8,78.5,0.4,high_sodium;fried;contains_seafood
+Kerupuk kemplang goreng,TKPI_0210,,25,504.0,5.6,57.1,28.1,high_sodium;high_saturated_fat;fried
+Kerupuk kemplang panggang,TKPI_0211,,25,356.0,9.7,76.9,1.1,high_sodium;fried
+Kerupuk mie kuning goreng,TKPI_0212,,25,476.0,0.1,71.3,21.1,high_sodium;high_saturated_fat;fried;refined_carb
+Kerupuk udang goreng,TKPI_0213,,25,477.0,4.7,68.5,20.5,high_sodium;high_saturated_fat;fried;high_purine;contains_seafood
+Kue bangket,TKPI_0214,,100,338.0,1.5,80.3,1.2,
+Kue putu singkong,TKPI_0215,,100,217.0,1.2,53.2,0.5,
+Lanting getuk,TKPI_0216,,100,422.0,0.9,80.4,10.8,
+Mi golosor,TKPI_0217,,200,71.0,0.2,15.9,0.8,
+Mie Bendo,TKPI_0218,,200,353.0,0.3,88.0,0.0,refined_carb
+Mie Sagu,TKPI_0219,,200,190.0,0.2,46.5,0.4,refined_carb
+Ongol-ongol sagu,TKPI_0220,,100,111.0,0.3,21.2,2.7,
+Oyek,TKPI_0221,,100,351.0,0.9,84.9,0.9,
+Papeda,TKPI_0222,,100,61.0,0.2,14.9,0.1,
+Rasbi (Beras Ubi),TKPI_0223,,100,394.0,2.2,76.6,8.8,
+Rasi (Beras Singkong),TKPI_0224,,100,350.0,0.9,85.7,0.4,
+Sagu forno,TKPI_0225,,100,291.0,0.5,63.4,4.0,
+Sagu Lemak (Kue Sagon),TKPI_0226,,100,452.0,2.8,76.8,14.8,high_saturated_fat
+Sagu manis,TKPI_0227,,100,287.0,0.5,62.4,3.9,
+Sagu Rendang,TKPI_0228,,100,364.0,0.1,90.5,0.2,high_saturated_fat;spicy
+Sagu sinole,TKPI_0229,,100,354.0,0.8,68.9,8.3,
+Serimping talas kebumen,TKPI_0230,,100,478.0,2.5,69.2,21.2,high_saturated_fat
+Tapai singkong,TKPI_0231,,100,169.0,1.4,40.2,0.3,
+Tepung Arrowroot,TKPI_0232,,100,355.0,0.7,85.2,0.2,
+Tepung Ganyong,TKPI_0233,,100,353.0,0.8,83.6,1.7,
+Tepung Gaplek,TKPI_0234,,100,345.0,2.4,83.1,0.4,
+"Tepung kentang, kering",TKPI_0235,,100,347.0,0.3,85.6,0.1,
+Tepung Mocaf,TKPI_0236,,100,350.0,1.2,85.0,0.6,
+Tepung Sente,TKPI_0237,,100,326.0,4.0,76.7,0.4,
+Tepung singkong/ Tapioka,TKPI_0238,,100,363.0,1.1,88.2,0.5,
+Tepung Tales Beneng,TKPI_0239,,250,332.0,5.7,76.1,0.6,
+Tepung Ubi Ungu,TKPI_0240,,100,354.0,2.8,84.4,0.6,
+Tiwul,TKPI_0241,,100,353.0,2.4,83.4,1.1,
+Tiwul Instan,TKPI_0242,,100,395.0,3.2,76.5,8.5,
+Ubi Cilembu,TKPI_0243,,100,186.0,1.9,44.3,0.2,
+Uli batatas,TKPI_0244,,100,150.0,1.1,27.4,4.0,
+"Kacang arab, kering (Chick pea, raw)",TKPI_0245,,25,330.0,23.8,60.2,1.4,
+"Kacang babi, kering (Broad bean, raw)",TKPI_0246,,25,341.0,30.4,51.3,3.2,
+"Kacang belimbing (kecipir), kering (Winged bean, seed, raw)",TKPI_0247,,25,400.0,34.4,34.1,16.9,acidic
+"Kacang beracun, segar",TKPI_0248,,25,118.0,4.4,21.6,1.5,
+"Kacang bogor, kering (Bambara groundnut, dried)",TKPI_0249,,25,370.0,16.0,65.0,6.0,
+"Kacang bogor, segar (Bambara groundnut, fresh)",TKPI_0250,,25,165.0,7.7,27.4,3.1,
+"Kacang endel, biji, kering",TKPI_0251,,25,331.0,25.0,58.0,1.0,
+"Kacang ercis, segar (Pea)",TKPI_0252,,25,129.0,12.4,18.3,0.7,
+"kacang galing, segar",TKPI_0253,,25,336.0,23.1,59.5,1.7,
+"Kacang gude, biji, kering (Pigeon pea, fresh)",TKPI_0254,,25,316.0,20.7,58.0,1.0,
+"Kacang gude, biji, segar (Pigeon pea, raw)",TKPI_0255,,25,114.0,7.0,20.8,0.6,
+"Kacang hijau var. bakti, kering (Mung bean, raw)",TKPI_0256,,25,350.0,17.1,70.7,1.8,
+"Kacang hijau var. siwalik, kering (Mung bean, raw)",TKPI_0257,,25,339.0,20.8,64.6,2.1,
+"Kacang hijau, kering (Mung bean, raw)",TKPI_0258,,25,323.0,22.9,56.8,1.5,
+"Kacang hitam, kering (Black turtle bean, raw)",TKPI_0259,,25,346.0,16.6,66.1,1.7,
+"Kacang kapri, segar (Pea)",TKPI_0260,,25,98.0,6.7,17.7,0.4,
+"Kacang kedelai, kering (Soya bean, dried)",TKPI_0261,,25,381.0,40.4,24.9,16.7,
+"Kacang kedelai, segar (Soya bean, fresh)",TKPI_0262,,25,286.0,30.2,30.1,15.6,
+"Kacang kincai, kering",TKPI_0263,,25,444.0,19.9,55.0,16.0,
+"Kacang komak, segar (Hyacinth bean, fresh)",TKPI_0264,,25,327.0,16.4,55.8,4.3,
+"Kacang kuning, kering (Soya bean)",TKPI_0265,,25,355.0,17.0,66.0,2.5,
+"Kacang lebui /iris, kering (Pigeon pea, raw)",TKPI_0266,,25,346.0,16.5,66.6,1.5,
+"Kacang mentega, kering (Peanut butter fruit, fresh)",TKPI_0267,,15,344.0,16.7,64.6,2.1,high_saturated_fat;contains_milk
+"Kacang merah /banda, kering (Kidney bean, dried)",TKPI_0268,,25,350.0,13.9,66.9,3.0,
+"Kacang merah tua, kering (Dark red kidney bean, dried)",TKPI_0269,,25,280.0,16.7,63.2,1.6,
+"Kacang merah, kering (Kidney bean, kering)",TKPI_0270,,25,314.0,22.1,56.2,1.1,
+"Kacang merah, segar (Kidney bean, fresh)",TKPI_0271,,25,171.0,11.0,28.0,2.2,
+"Kacang mete/biji jambu monyet, segar (Cashew nut, mentah)",TKPI_0272,,25,616.0,16.3,28.7,48.4,high_saturated_fat
+"Kacang panjang, biji, kering (Yardlong bean, seeded, dried)",TKPI_0273,,25,357.0,17.3,68.6,1.5,
+"Kacang tanah sangan (Groundnut, baked)",TKPI_0274,,25,560.0,29.5,24.1,43.0,high_saturated_fat;contains_peanut
+"Kacang tanah sangan tanpa selaput (Groundnut, baked without husk)",TKPI_0275,,25,559.0,26.9,23.6,44.2,high_saturated_fat;contains_peanut
+"Kacang tanah, kering (Groundnut, dried)",TKPI_0276,,25,525.0,27.9,17.4,42.7,high_saturated_fat;contains_peanut
+"Kacang tolo / tunggak, kering (Cowpea, dried)",TKPI_0277,,25,331.0,24.4,56.6,1.9,
+"Kacang tunis, kering",TKPI_0278,,25,351.0,12.2,72.9,1.2,
+"Kacang uci, kering",TKPI_0279,,25,358.0,23.4,60.6,2.4,
+"Kacang urei, kering (Rice bean )",TKPI_0280,,25,354.0,12.8,69.3,1.8,
+"Kenari banda, kering (Walnut, banda, dried)",TKPI_0281,,50,616.0,13.9,13.7,56.2,high_saturated_fat
+"Kenari, kering (Walnut, dried)",TKPI_0282,,50,657.0,15.0,13.0,66.0,high_saturated_fat
+"Komak polong, segar (Hyacinth bean)",TKPI_0283,,50,99.0,3.3,21.2,0.1,
+"Koro andong, kering (Jack bean, dried)",TKPI_0284,,50,356.0,20.5,61.6,4.1,
+"Koro benguk, biji, kering (Hyacinth bean, seaded,dried)",TKPI_0285,,50,332.0,24.0,55.0,3.0,
+"Koro kerupuk, biji, segar (Hyacinth bean, seeded, fresh)",TKPI_0286,,25,125.0,8.3,22.1,0.7,high_sodium;fried
+"Koro loke, biji, segar",TKPI_0287,,50,33.0,2.7,7.9,0.2,
+"Koro roay, kering (Lima bean, dried)",TKPI_0288,,50,344.0,12.5,69.4,2.1,
+"Koro wedus, biji, kering (Hyacinth bean)",TKPI_0289,,50,338.0,22.2,61.0,1.5,
+"Lamtoro biji, muda, segar (White leadtree, inmature, fresh)",TKPI_0290,,50,85.0,5.7,15.4,0.3,
+"Lamtoro biji, tua, segar (White leadtree, mature, fresh)",TKPI_0291,,50,148.0,10.6,26.2,0.5,
+Lamtoro var. gung tanpa kulit (White leadtree),TKPI_0292,,50,367.0,46.4,32.5,5.4,high_saturated_fat
+Lamtoro var. lokal dengan kulit (White leadtree),TKPI_0293,,50,336.0,23.8,59.7,1.2,high_saturated_fat
+"Nangka, biji, segar (Jackfruit, seed, fresh)",TKPI_0294,,50,165.0,4.2,36.7,0.1,
+"Saga merah terkupas, kering (Red sandalwood, peeled)",TKPI_0295,,50,449.0,30.6,31.9,25.5,high_saturated_fat
+"Wijen, kering (Sesame seed)",TKPI_0296,,50,568.0,19.3,18.1,51.1,high_saturated_fat
+"Kacang belimbing, rebus",TKPI_0297,,25,204.0,16.9,17.5,8.8,acidic
+"Kacang bogor, goreng",TKPI_0298,,25,479.0,12.7,58.9,23.2,high_saturated_fat;fried
+"Kacang bogor, rebus",TKPI_0299,,25,161.0,7.7,27.1,2.8,
+"Kacang gude, rebus",TKPI_0300,,25,147.0,9.0,27.5,0.5,
+"kacang hijau, rebus",TKPI_0301,,25,109.0,8.7,18.3,0.5,high_sodium
+"Kacang kedelai, goreng",TKPI_0302,,25,521.0,32.2,22.9,37.7,high_saturated_fat;fried
+"Kacang kedelai, rebus",TKPI_0303,,25,189.0,20.2,12.7,8.2,
+"Kacang merah kering, rebus",TKPI_0304,,25,158.0,10.3,28.2,0.9,
+"Kacang merah segar, rebus",TKPI_0305,,25,144.0,10.0,24.7,1.0,
+"Kacang mete/biji jambu monyet, goreng",TKPI_0306,,25,629.0,20.4,19.8,56.3,high_saturated_fat;fried
+Kacang tanah rebus dg kulit,TKPI_0307,,25,360.0,13.5,12.8,31.2,high_saturated_fat;contains_peanut
+"Kacang tanah, goreng",TKPI_0308,,25,564.0,25.5,25.5,44.4,high_saturated_fat;fried;contains_peanut
+"Kacang tanah, rebus",TKPI_0309,,25,220.0,10.6,8.0,18.0,contains_peanut
+"Kacang tolo, rebus",TKPI_0310,,25,138.0,10.7,22.6,1.1,
+Ampas kacang hijau,TKPI_0311,,25,96.0,3.7,19.1,0.6,
+"Ampas tahu, mentah",TKPI_0312,,50,67.0,5.0,8.1,2.1,
+Ampas tahu kukus,TKPI_0313,,50,75.0,4.1,10.7,2.1,
+"Ampas tahu, kering",TKPI_0314,,50,414.0,26.6,41.3,18.3,
+Pepea oncom ampas tahu,TKPI_0315,,50,76.0,5.2,10.6,1.8,
+Bungkil biji karet,TKPI_0316,,50,333.0,29.3,50.0,3.3,
+Bungkil kacang tanah,TKPI_0317,,25,336.0,37.4,30.5,13.0,contains_peanut
+Bungkil kelapa,TKPI_0318,,50,368.0,23.0,40.0,15.0,
+Dodol banjarmasin,TKPI_0319,,50,368.0,2.6,70.0,8.6,high_sodium;high_sugar
+Emping (kerupuk melinjo),TKPI_0320,,25,345.0,12.0,71.5,1.5,high_sodium;fried;high_purine
+Emping komak,TKPI_0321,,25,355.0,17.8,60.7,4.6,high_purine
+Enting-enting gepuk hello kity,TKPI_0322,,50,538.0,13.6,52.6,30.3,high_saturated_fat
+Enting-enting gepuk kacang tanah,TKPI_0323,,25,524.0,13.3,52.0,29.2,high_saturated_fat;contains_peanut
+Enting-enting wijen,TKPI_0324,,50,565.0,18.2,36.8,38.4,high_saturated_fat
+Geplak,TKPI_0325,,50,350.0,1.4,53.6,14.4,
+Geplak jahe,TKPI_0326,,50,462.0,3.1,57.7,24.4,high_saturated_fat
+Kacang atom,TKPI_0327,,25,533.0,27.8,28.8,38.1,high_saturated_fat
+Kacang goyang,TKPI_0328,,25,516.0,14.7,44.4,31.1,high_saturated_fat
+Kacang negara,TKPI_0329,,25,480.0,18.4,58.5,19.1,high_sodium
+Kacang sukro,TKPI_0330,,25,484.0,8.8,57.7,26.1,high_saturated_fat
+Kacang tanah sari,TKPI_0331,,25,561.0,25.5,26.0,43.8,high_saturated_fat;contains_peanut
+Keju kacang tanah (peanut butter),TKPI_0332,,25,590.0,27.0,20.9,49.0,high_saturated_fat;contains_peanut;contains_milk
+Kembang tahu,TKPI_0333,,50,380.0,48.9,23.3,13.8,
+Kembang tahu rebus,TKPI_0334,,50,90.0,10.7,4.7,4.0,
+Keripik oncom,TKPI_0335,,25,598.0,8.3,42.6,43.8,high_saturated_fat;fried
+Keripik tempe,TKPI_0336,,25,581.0,12.1,41.7,40.6,high_saturated_fat;fried
+Keripik tempe abadi besar,TKPI_0337,,25,556.0,15.8,39.8,37.1,high_saturated_fat;fried
+Keripik tempe abadi murni,TKPI_0338,,25,542.0,40.3,11.6,42.4,high_saturated_fat;fried
+Keripik tempe abadi sedang,TKPI_0339,,25,510.0,12.3,52.4,27.9,high_saturated_fat;fried
+Keripik tempe abadi telur,TKPI_0340,,25,529.0,20.8,40.2,31.7,high_saturated_fat;fried;contains_egg
+Kerupik tempe abadi prima,TKPI_0341,,50,540.0,16.7,42.0,33.9,high_saturated_fat
+Kwaci,TKPI_0342,,50,515.0,30.6,13.8,42.1,high_saturated_fat
+Melinjo emping tebal goreng manis,TKPI_0343,,25,439.0,10.0,65.7,16.4,fried;high_purine
+"Melinjo emping tebal, goreng asin",TKPI_0344,,25,431.0,11.1,63.0,16.2,high_sodium;fried;high_purine
+Melinjo emping tipis goreng,TKPI_0345,,25,485.0,11.5,59.1,24.5,high_saturated_fat;fried;high_purine
+Moon tahu,TKPI_0346,,50,128.0,8.0,1.3,10.0,
+Oncom,TKPI_0347,,50,187.0,13.0,22.6,6.0,
+Oncom ampas kacang hijau,TKPI_0348,,25,376.0,14.9,65.7,6.0,
+Oncom kacang hijau + singkong,TKPI_0349,,25,351.0,11.0,65.9,5.3,
+Oncom kacang tanah pepes,TKPI_0350,,25,132.0,12.7,13.7,3.8,contains_peanut
+Rempeyek kacang tanah,TKPI_0351,,25,513.0,17.5,44.3,32.5,high_saturated_fat;fried;contains_peanut
+Rempeyek kacang tolo,TKPI_0352,,25,451.0,11.2,59.7,20.2,high_saturated_fat;fried;contains_peanut
+Rempeyek kacang uci,TKPI_0353,,25,497.0,17.0,50.8,27.6,high_saturated_fat;fried;contains_peanut
+Sayur lebui,TKPI_0354,,50,64.0,2.1,12.5,0.6,
+"Saridele, bubuk",TKPI_0355,,50,344.0,30.0,43.0,20.0,high_saturated_fat
+Susu kedelai,TKPI_0356,,250,41.0,3.5,5.0,2.5,contains_milk
+"Tahu, mentah",TKPI_0357,,50,80.0,10.9,0.8,4.7,
+Tahu telur,TKPI_0359,,50,328.0,12.6,24.6,19.9,high_sodium;contains_egg
+Takwa,TKPI_0360,,50,148.0,13.8,4.0,8.5,
+Tauco,TKPI_0361,,50,184.0,11.4,22.2,5.5,high_sodium
+"Tauco cap beruang, cake",TKPI_0362,,50,347.0,7.4,67.6,5.2,
+"Tauco cap DAS, cake",TKPI_0363,,50,358.0,7.5,70.4,4.3,
+Tauco cap meong,TKPI_0364,,50,159.0,7.4,21.3,4.9,high_sodium
+Tauji cap singa,TKPI_0365,,50,277.0,9.1,49.6,4.7,
+Tempe bongkrek,TKPI_0366,,50,119.0,4.4,18.3,3.5,
+Tempe gembus P3G,TKPI_0367,,50,73.0,5.7,10.3,1.3,
+Tempe gembus yogya,TKPI_0368,,50,76.0,6.8,10.6,0.7,
+Tempe kacang babi,TKPI_0369,,25,139.0,12.5,21.9,0.8,
+Tempe kacang belimbing,TKPI_0370,,25,212.0,17.5,12.9,10.0,acidic
+Tempe kedelai + jagung,TKPI_0371,,50,143.0,12.0,11.4,5.5,
+"Tempe kedelai murni, goreng",TKPI_0372,,50,350.0,24.5,10.4,26.6,high_saturated_fat;fried
+"Tempe kedelai murni, mentah",TKPI_0373,,50,201.0,20.8,13.5,8.8,
+Tempe koro benguk,TKPI_0374,,50,141.0,10.2,23.2,1.3,
+Tempe lamtoro,TKPI_0375,,50,128.0,10.7,21.3,0.5,
+Tempe lamtoro var. gung dengan kulit,TKPI_0376,,50,146.0,11.7,19.6,2.3,high_saturated_fat
+Tempe lamtoro var. gung tanpa kulit,TKPI_0377,,50,131.0,18.0,13.0,0.8,high_saturated_fat
+Tempe pasar,TKPI_0378,,50,150.0,14.0,9.1,7.7,
+Tempe pasar goreng,TKPI_0379,,50,336.0,20.0,7.8,28.0,high_saturated_fat;fried
+Tepung hunkwe (pati kacang ijo),TKPI_0380,,25,364.0,4.5,83.5,1.0,
+Tepung Jalejo,TKPI_0381,,50,388.0,19.0,61.2,7.5,
+Tepung kacang kedelai,TKPI_0382,,25,347.0,35.9,29.9,20.6,high_saturated_fat
+"Akar tonjong, segar (Lotus root, fresh)",TKPI_0383,,100,45.0,1.1,10.8,0.4,
+"Ale,toge, segar",TKPI_0384,,100,37.0,4.4,3.8,0.5,
+"Andaliman, segar",TKPI_0385,,100,99.0,4.6,18.0,1.0,
+"Andewi, segar (Endive, fresh)",TKPI_0386,,100,226.0,1.6,5.3,0.2,
+"Bakung, segar (Welsh onion, fresh)",TKPI_0387,,100,27.0,2.0,4.2,0.2,
+"Baligo, segar (Wax gourd)",TKPI_0388,,100,15.0,0.4,3.0,0.2,
+"Bawang bombay, segar (Onion, fresh)",TKPI_0389,,100,43.0,1.4,10.3,0.2,
+"Bayam, segar (Spinach, fresh)",TKPI_0390,,100,16.0,0.9,2.9,0.4,
+"Bayam merah, segar (Spinach, red, fresh)",TKPI_0391,,100,41.0,2.2,6.3,0.8,
+"Bit, segar (Beet, fresh)",TKPI_0392,,100,41.0,1.6,9.6,0.1,
+"Buah kelor (West Indian bean, fruit)",TKPI_0393,,100,38.0,1.5,7.5,0.2,
+Buah merah (Red fruit),TKPI_0394,,100,87.0,2.6,13.1,2.7,
+"Buncis, segar (Green bean, fresh)",TKPI_0395,,100,34.0,2.4,7.2,0.3,
+"Bunga pepaya, segar (Papaya, flower, fresh)",TKPI_0396,,100,45.0,2.6,8.1,0.3,
+"Bunga turi, segar (Hummingbird tree)",TKPI_0397,,100,42.0,2.0,6.1,1.1,
+"Caisin, segar (Caisin, fresh)",TKPI_0398,,100,20.0,1.7,3.4,0.4,
+"Daun bangun-bangun, segar",TKPI_0399,,100,27.0,1.3,4.0,0.6,
+"Daun bawang  merah, segar (Shallot, leaf, fresh)",TKPI_0400,,100,41.0,2.0,7.8,0.3,
+"Daun bebuas, segar",TKPI_0401,,100,41.0,2.7,7.3,1.0,
+"Daun belem, segar",TKPI_0402,,100,50.0,4.4,7.8,1.4,
+"Daun bluntas, segar",TKPI_0403,,100,44.0,1.8,9.4,0.5,
+"Daun gandaria, segar (Gandaria, leaf, fresh)",TKPI_0404,,100,63.0,3.1,14.0,0.3,
+"Daun gedi besar, segar (Aibika, sunset hibiscus, big, fresh)",TKPI_0405,,100,58.0,2.9,10.0,0.7,
+"Daun gedi kecil, segar (Aibika, sunset hibiscus, small, fresh)",TKPI_0406,,100,61.0,3.2,10.4,0.7,
+"Daun gelang, segar (Purslane, leaf, fresh)",TKPI_0407,,100,30.0,1.3,5.8,0.7,
+"Daun gunda bali, segar",TKPI_0408,,100,50.0,4.6,7.0,0.9,
+"Daun gunda serang, segar",TKPI_0409,,100,62.0,4.2,9.2,0.9,
+"Daun jambu mete muda, segar (Cashew Leaf, young, fresh)",TKPI_0410,,100,78.0,4.6,16.2,0.5,
+"Daun jampang, segar",TKPI_0411,,100,34.0,3.8,5.3,0.5,
+"Daun jawaw seluang, segar",TKPI_0412,,100,93.0,5.0,15.3,1.3,
+"Daun jonghe, segar (Sow thistle, fresh)",TKPI_0413,,100,27.0,2.1,4.4,0.7,
+"Daun kacang ma, segar",TKPI_0414,,25,36.0,2.9,6.8,0.6,
+"Daun kacang panjang, segar (Yard-long bean, leaf, fresh)",TKPI_0415,,25,30.0,3.1,5.8,0.3,
+"Daun kasbi/singkong karet, segar (Ceara rubber tree,fresh)",TKPI_0416,,100,92.0,4.0,10.9,3.6,
+"Daun katuk, segar (Star goose berry, leaf, fresh)",TKPI_0417,,100,59.0,6.4,9.9,1.0,
+"Daun kecipir, segar (Winged bean, leaf, fresh)",TKPI_0418,,100,52.0,5.0,8.5,0.5,
+"Daun kedondong, segar (Ambarella, leaf, fresh)",TKPI_0419,,100,59.0,3.5,13.4,0.3,acidic
+"Daun kelor, segar (Drumstick tree, leaf, fresh)",TKPI_0420,,100,92.0,5.1,14.3,1.6,
+"Daun kemang, segar (Kemang, leaf, fresh)",TKPI_0421,,100,43.0,5.5,7.5,0.3,
+"Daun kenikir, segar (Cosmos, leaf, fresh)",TKPI_0422,,100,45.0,3.7,6.6,0.5,
+"Daun kesum, segar (Garlic, leaf, fresh)",TKPI_0423,,100,48.0,4.5,9.1,0.8,
+"Daun kol sawi, segar (Indian mustard, fresh)",TKPI_0424,,100,22.0,2.1,3.6,0.5,
+"Daun koro, segar",TKPI_0425,,100,23.0,3.0,3.7,0.3,
+"Daun kubis, segar (Cabbage, fresh)",TKPI_0426,,100,51.0,2.5,8.0,1.1,
+"Daun kumak, segar (hyacinthbean, leaf, fresh)",TKPI_0427,,100,14.0,1.3,2.3,0.3,
+"Daun labu siam, segar (Chayote, fresh)",TKPI_0428,,100,34.0,4.0,4.7,0.4,
+"Daun labu waluh/kuning, segar (Pumkin, fresh)",TKPI_0429,,100,34.0,3.6,4.5,0.6,
+"Daun lamtoro, segar (Leucaena, leaf, fresh)",TKPI_0430,,100,87.0,8.3,14.4,1.8,
+"Daun leilem, segar",TKPI_0431,,100,76.0,2.8,15.8,0.2,
+"Daun leunca, segar (Glossy nightshde, fresh)",TKPI_0432,,100,49.0,4.7,8.1,0.5,
+"Daun lobak, segar (Radish, leaf, fresh)",TKPI_0433,,100,30.0,2.3,5.8,0.4,
+"Daun lompong talas, segar (Taro, leaf, fresh)",TKPI_0434,,100,44.0,3.0,7.4,0.8,
+"Daun mangkokan, segar",TKPI_0435,,100,57.0,3.7,11.8,0.3,
+"Daun matel ambon, segar",TKPI_0436,,100,71.0,6.8,11.5,1.6,
+"Daun melinjo, segar (Spanish joint fir, leaf, fresh)",TKPI_0437,,100,104.0,5.0,21.3,1.3,high_purine
+"Daun mengkudu, segar (Noni, leaf, fresh)",TKPI_0438,,100,65.0,4.0,11.4,1.7,
+"Daun ndusuk, segar",TKPI_0439,,100,166.0,1.7,38.8,0.5,
+"Daun oyong, segar (Angled loofah, leaf, fresh)",TKPI_0440,,100,22.0,1.0,5.3,0.1,
+"Daun pakis, segar (Fern, leaf, fresh)",TKPI_0441,,100,39.0,4.5,6.9,0.4,
+"Daun pakis longgiho, segar (Fern,longiho, leaf, fresh)",TKPI_0442,,100,54.0,2.2,3.1,3.6,
+"Daun pakis wambateu, segar (Fern, wambateu, leaf fresh)",TKPI_0443,,100,53.0,3.4,7.2,1.2,
+"Daun paku, segar (Fern, paku, leaf fresh)",TKPI_0444,,100,29.0,3.4,6.5,0.1,
+"Daun pangi,segar (Kepayang (Malay), leaf, fresh)",TKPI_0445,,100,104.0,3.9,17.9,0.6,
+"Daun pare, segar (Bitter guard, leaf, fresh)",TKPI_0446,,100,49.0,2.7,8.4,1.0,
+"Daun pepaya, segar (Papaya, leaf, fresh)",TKPI_0447,,100,87.0,8.0,11.9,2.0,
+"Daun pohpohan, segar (Pilea, leaf, fresh)",TKPI_0448,,100,37.0,2.5,6.9,0.8,
+"Daun selasih, segar (Hoary basil, leaf, fresh)",TKPI_0449,,100,62.0,4.0,10.5,0.5,
+"Daun semanggi, segar",TKPI_0450,,100,45.0,4.4,8.5,0.5,
+"Daun simpur, segar",TKPI_0451,,100,53.0,3.2,7.6,2.5,
+"Daun singkil, segar",TKPI_0452,,100,68.0,2.0,15.2,1.0,
+"Daun singkong, segar (Casava, leaf, fresh)",TKPI_0453,,100,50.0,6.2,7.1,1.1,
+"Daun singkong ambon, segar (Casava, ambon, leaf, fresh)",TKPI_0454,,100,144.0,12.7,25.2,1.2,
+"Daun singkong ampenan, segar (Casava, ampenan, leaf, fresh)",TKPI_0455,,100,50.0,6.2,7.1,1.1,
+"Daun singkong kopang, segar (Casava, kopang, leaf, fresh)",TKPI_0456,,100,74.0,6.3,10.7,0.7,
+"Daun sintrong, segar",TKPI_0457,,100,36.0,2.6,6.1,0.9,
+"Daun talas, segar (Taro, leaf, fresh)",TKPI_0458,,100,59.0,3.0,13.5,0.4,
+"Daun tespong, segar (Water dropwort, fresh)",TKPI_0459,,100,70.0,2.9,13.9,0.3,
+"Daun ubi kuning, segar (Sweet potato, yeallowish, leaf, fresh)",TKPI_0460,,100,62.0,3.7,11.1,0.3,
+"Daun ubi merah, segar (Sweet potato, redish, leaf, freah)",TKPI_0461,,100,48.0,3.0,10.8,0.3,
+"Daun ubi putih, segar (Sweet potato, whitish, leaf, fresh)",TKPI_0462,,100,46.0,2.8,8.2,0.2,
+"Daun ubi tinta, segar (Sweet potato, purpleish, leaf, fresh)",TKPI_0463,,100,55.0,1.7,11.9,0.1,
+"Eceng, segar",TKPI_0464,,100,19.0,1.0,3.8,0.2,
+"Gambas (oyong), segar (Angled loofah, fresh)",TKPI_0465,,100,19.0,0.8,4.1,0.2,
+"Genjer, segar (Sawah lettuce, fresh)",TKPI_0466,,100,35.0,1.7,7.7,0.2,
+"Jagung muda / semi, segar (Baby corn, fresh)",TKPI_0467,,100,35.0,2.2,7.4,0.1,
+Jamur encik,TKPI_0468,,100,296.0,9.4,62.0,1.1,
+"Jamur kuping, kering (fungus, earwood, dried)",TKPI_0469,,100,294.0,16.0,64.6,0.9,
+"Jamur kuping, segar (fungus, earwod, fresh)",TKPI_0470,,100,21.0,3.8,0.9,0.6,
+"Jamur merang, segar (Straw mushroom)",TKPI_0471,,100,30.0,3.5,4.0,0.2,
+"Jamur tiram, segar (Oyster mushroom)",TKPI_0472,,100,30.0,1.9,5.5,0.1,
+Jamur sagu,TKPI_0473,,100,48.0,1.9,2.8,3.2,
+"Jantung pisang, segar (Banana, flower, fresh)",TKPI_0474,,100,32.0,1.2,7.1,0.3,
+"Jengkol, segar (Dogfruit, fresh)",TKPI_0475,,100,192.0,5.4,40.7,0.3,
+"Jotang, segar",TKPI_0476,,100,34.0,1.9,7.1,0.3,
+"Kabau, segar",TKPI_0477,,100,130.0,6.7,25.2,0.3,
+"Kacang mekah, polong, segar (Sword bean, fresh)",TKPI_0478,,25,22.0,1.1,3.4,1.0,
+"Kacang panjang, segar (Yard-long bean, fresh)",TKPI_0479,,25,31.0,2.3,5.3,0.1,
+Kacang ranti polong,TKPI_0480,,25,37.0,3.1,7.9,0.2,
+"Kalakai, segar",TKPI_0481,,100,38.0,2.4,6.6,0.2,
+"Kangkung, segar (Kangkong, fresh)",TKPI_0482,,100,28.0,3.4,3.9,0.7,
+"Kangkung tondano (Kangkong, (tondano), fresh)",TKPI_0483,,100,43.0,1.8,8.4,0.2,
+"Kapri muda, segar (Pease, fresh)",TKPI_0484,,100,45.0,3.3,9.0,0.2,
+Karawila,TKPI_0485,,100,25.0,2.3,3.5,0.2,
+"Kecipir muda, segar (Winged bean, fresh)",TKPI_0486,,100,32.0,2.9,5.8,0.2,
+"Kecombrang, segar (Red ginger lily, fresh)",TKPI_0487,,100,34.0,0.9,6.7,1.0,
+"Kelawi,kluwih, segar (Breadfruit, fresh)",TKPI_0488,,100,118.0,1.5,27.2,0.3,
+"Kembang turi, segar",TKPI_0489,,100,51.0,1.8,9.6,0.6,
+"Kerokot, segar",TKPI_0490,,100,26.0,1.7,3.8,0.4,
+"Ketimun, segar (Cucumber, fresh)",TKPI_0491,,100,8.0,0.2,1.4,0.2,
+"Ketimun krai, segar (Cucumber (krai), fresh)",TKPI_0492,,100,10.0,0.5,2.0,0.2,
+"Ketimun madura, segar (Cucumber (madura), fresh)",TKPI_0493,,100,9.0,0.5,1.9,0.1,high_sugar
+"Komak, segar (Hyacinth bean, fresh)",TKPI_0494,,100,99.0,3.3,21.2,0.1,
+"Kool kembang (Cauliflower, fresh/white headed cabbage, fresh)",TKPI_0495,,100,25.0,2.4,4.9,0.2,
+"Kool merah,kool putih (Cabbage, fresh)",TKPI_0496,,100,29.0,1.4,5.3,0.2,
+"Koro kerupuk, polong (Lablab, hyacinth bean)",TKPI_0497,,25,128.0,8.3,22.1,0.7,high_sodium;fried
+"Koro wedus, polong",TKPI_0498,,100,46.0,3.0,7.9,0.3,
+"Kucai, segar (Chinese chives, fresh)",TKPI_0499,,100,45.0,2.2,10.3,0.3,
+"Kucai muda (Lokio), segar (Rakkyo, fresh)",TKPI_0500,,100,42.0,3.8,7.8,0.6,
+"Kulit melinjo (spanish joint fir, peel, fresh )",TKPI_0501,,100,111.0,4.5,20.7,1.1,high_saturated_fat;high_purine
+"Kundur, segar (Wax gourd, fresh)",TKPI_0502,,100,22.0,0.4,4.7,0.2,
+"Labu air, segar (Bottle gourd, fresh)",TKPI_0503,,100,19.0,0.6,3.8,0.2,
+"Labu kuning, segar (Pumpkin, fresh)",TKPI_0504,,100,51.0,1.7,10.0,0.5,
+"Labu siam, segar (Chayote, fresh)",TKPI_0505,,100,30.0,0.6,6.7,0.1,
+"Labu waluh, segar (Pumpkin, fresh)",TKPI_0506,,100,32.0,1.1,6.6,0.1,
+"Lantar, segar",TKPI_0507,,100,34.0,2.2,5.5,0.3,
+"Lobak, segar (Turnip, fresh)",TKPI_0508,,100,21.0,0.9,4.2,0.1,
+"Lumai/Leunca, segar (Glossy nightshade, fresh)",TKPI_0509,,100,38.0,1.1,7.6,0.3,
+"Melinjo, segar (spanish joint fir, fresh)",TKPI_0510,,100,66.0,5.0,13.3,0.7,high_purine
+"Mostarda metan -sawi (Indian mustard, fresh)",TKPI_0511,,100,33.0,2.3,4.7,0.5,
+"Nangka muda, segar (Jackfruit, young, fresh)",TKPI_0512,,100,57.0,2.0,11.3,0.4,
+"Paria putih, segar (Bitter guard, fresh)",TKPI_0513,,100,19.0,1.0,3.6,0.4,
+"Pepare ular, segar (Snake gourd, fresh)",TKPI_0514,,100,19.0,0.6,3.9,0.1,
+"Pepaya muda, segar (Papaya, unripe, fresh)",TKPI_0515,,100,29.0,2.1,4.9,0.1,
+"Petai, segar (Stinky bean, fresh)",TKPI_0516,,100,92.0,5.4,15.2,1.1,
+"Peterseli, segar (Parsley, fresh)",TKPI_0517,,100,53.0,3.7,9.0,1.0,
+"Pucuk lumai/daun leunca, segar (Glossy nightshade, fresh)",TKPI_0518,,100,33.0,4.5,2.8,0.4,
+"Putri malu, segar",TKPI_0519,,100,76.0,3.6,14.6,0.3,
+"Rebung, segar (Bamboo shoot, fresh)",TKPI_0520,,100,25.0,0.8,5.3,0.1,
+"Rimbang, segar (Devil�ss fig, plate brush)",TKPI_0521,,100,75.0,1.6,15.8,0.6,
+Rumput laut (Seaweed),TKPI_0522,,100,41.0,1.4,8.1,0.3,
+"Sawi, segar (Chinese mustard, fresh)",TKPI_0523,,100,28.0,2.3,4.0,0.3,
+"Sawi putih / pecai, segar (Pak choi, fresh)",TKPI_0524,,100,9.0,1.0,1.7,0.1,
+"Sawi taiwan, segar",TKPI_0525,,100,30.0,1.9,4.4,0.5,
+"Sawi tanah, segar",TKPI_0526,,100,19.0,1.3,2.9,0.2,
+"Selada, segar (Lettuce)",TKPI_0527,,100,18.0,1.2,2.9,0.2,
+"Selada air, segar (Watercress, fresh)",TKPI_0528,,100,17.0,3.1,2.2,0.2,
+"Seledri, segar (Celery, fresh)",TKPI_0529,,100,23.0,1.0,4.6,0.1,
+"Taoge, segar (Mung bean, sprout, fresh)",TKPI_0530,,100,34.0,3.7,4.3,1.2,
+"Taoge kacang kedelai, segar (Soya bean, sprout, fresh)",TKPI_0531,,25,76.0,9.0,6.4,2.6,
+"Taoge kacang tunggak, segar (southern pea, fresh)",TKPI_0532,,25,40.0,5.0,5.8,0.2,
+"Tebu terubuk (lilin), segar",TKPI_0533,,100,30.0,4.6,3.0,0.4,high_sodium
+"Tekokak, segar (Devil�s fig,fresh)",TKPI_0534,,100,34.0,2.0,7.9,0.1,
+"Tekokak, kering (Devil�s fig, dried)",TKPI_0535,,100,302.0,8.3,72.6,1.7,
+"Terong, segar (Eggplant, fresh)",TKPI_0536,,100,28.0,1.1,5.5,0.2,
+"Terong asam, segar",TKPI_0537,,100,37.0,2.0,6.3,0.4,acidic
+"Terung belanda, segar (Tamarillo, fresh)",TKPI_0538,,100,52.0,2.1,8.6,1.1,
+"Terung bengkulu, segar",TKPI_0539,,100,52.0,1.1,11.2,0.4,
+"Terong hintalo, segar",TKPI_0540,,100,45.0,1.9,7.5,0.8,
+"Terung panjang (Eggplant, fresh)",TKPI_0541,,100,25.0,2.1,5.3,0.1,
+"Tomat, air (sari), segar (Tomato, juice, fresh)",TKPI_0542,,250,20.0,1.0,3.5,0.2,acidic
+"Tomat merah, segar (Tomato, red, fresh)",TKPI_0543,,100,24.0,1.3,4.7,0.5,acidic
+"Tomat muda, segar (Tomato, green, fresh)",TKPI_0544,,100,24.0,2.0,3.3,0.7,acidic
+"Uceng/ bunga melinjo, segar (Spanish joint fir, flower, fresh)",TKPI_0545,,100,82.0,5.8,11.7,1.3,high_purine
+"Umbut kelapa, segar",TKPI_0546,,100,39.0,2.0,7.2,0.2,
+"Umbut rotan (Rattan, young shoot)",TKPI_0547,,100,34.0,2.4,5.5,0.3,
+"Wortel, segar (Carrot, fresh)",TKPI_0548,,100,36.0,1.0,7.9,0.6,
+"Bayam, kukus",TKPI_0549,,100,30.0,1.3,5.8,0.7,
+"Bayam ,rebus",TKPI_0550,,100,23.0,1.2,3.7,0.6,
+"Buncis, rebus",TKPI_0551,,100,30.0,2.2,6.4,0.2,
+"Daun kacang panjang, kukus",TKPI_0552,,25,40.0,3.7,8.0,0.3,
+"Daun katuk, rebus",TKPI_0553,,100,53.0,5.3,9.1,0.9,
+"Daun kelor, rebus",TKPI_0554,,100,61.0,6.1,10.0,0.9,
+"Daun mengkudu, kukus",TKPI_0555,,100,63.0,3.8,11.5,1.5,
+"Daun singkong, rebus",TKPI_0556,,100,31.0,3.7,4.8,0.6,
+"Daun talas, rebus",TKPI_0557,,100,27.0,1.3,5.9,0.2,
+"Daun ubi merah, kukus",TKPI_0558,,100,56.0,3.1,13.0,0.3,
+"Kacang panjang ,kukus",TKPI_0559,,25,39.0,3.0,7.6,0.6,
+"Kacang panjang, rebus",TKPI_0560,,25,30.0,2.3,5.8,0.4,
+"Kangkung, kukus",TKPI_0561,,100,30.0,3.2,4.7,0.7,
+"Kangkung, rebus",TKPI_0562,,100,22.0,2.5,3.1,0.6,
+"Paria putih, kukus",TKPI_0563,,100,16.0,0.8,3.4,0.2,
+"Selada, rebus",TKPI_0564,,100,19.0,2.7,2.9,0.2,
+"Taoge, goreng",TKPI_0565,,100,88.0,3.2,14.0,2.1,fried
+"Taoge, seduh",TKPI_0566,,100,28.0,3.0,4.0,0.8,
+"Terung panjang, kukus",TKPI_0567,,100,23.0,1.8,4.9,0.1,
+"Wortel, rebus",TKPI_0568,,100,28.0,0.7,6.3,0.5,
+"Wortel, kukus",TKPI_0569,,100,37.0,1.0,8.3,0.6,
+"Asinan Bogor, sayuran",TKPI_0570,,100,98.0,3.9,14.8,2.6,high_sodium
+"Anyang, sayur",TKPI_0571,,100,126.0,3.4,10.3,7.9,
+"Ares, sayur",TKPI_0572,,100,113.0,0.9,11.2,7.2,high_sodium
+Arwan sirsir,TKPI_0573,,100,277.0,2.4,10.7,25.0,high_saturated_fat
+Beberuk,TKPI_0574,,100,65.0,1.1,3.5,5.2,
+Botok lamtoro,TKPI_0575,,100,186.0,11.7,13.0,9.7,
+Buntil daun talas,TKPI_0576,,100,141.0,4.4,8.0,10.2,
+Cammetutu,TKPI_0577,,100,102.0,3.2,8.7,6.0,high_sodium
+"Cap cai, sayur",TKPI_0578,,100,97.0,5.8,4.2,6.3,high_sodium
+Gado-gado,TKPI_0579,,100,137.0,6.1,21.0,3.2,contains_peanut
+"Gudeg, sayur",TKPI_0580,,100,160.0,3.3,16.0,9.2,
+Gulai pakis,TKPI_0581,,15,143.0,4.0,6.0,11.4,high_sugar;high_saturated_fat
+Gulai pliek,TKPI_0582,,15,176.0,7.3,3.2,14.9,high_sugar;high_saturated_fat
+Kadada katembe,TKPI_0583,,100,110.0,4.5,7.1,6.9,
+"Kaparende, sayur",TKPI_0584,,100,38.0,2.4,2.6,2.0,
+"Karedok, sayur",TKPI_0585,,100,92.0,2.2,14.1,3.3,
+Keripik bayam,TKPI_0586,,25,586.0,4.9,50.2,40.6,high_saturated_fat;fried
+Kotiu hinela tawang nggole,TKPI_0587,,100,46.0,2.2,6.0,1.5,
+Lema/ Rebung asam,TKPI_0588,,100,15.0,1.0,1.9,0.4,acidic
+Lilin bungkus gedi,TKPI_0589,,100,79.0,2.3,5.8,5.2,
+Olah-olah,TKPI_0590,,100,9.0,2.1,7.1,6.0,
+Paku hinela wulelenggapaya,TKPI_0591,,100,77.0,3.5,5.4,4.6,high_sodium;contains_seafood
+Pelecing kangkung,TKPI_0592,,100,75.0,2.5,10.0,2.8,high_sodium
+Purundawa,TKPI_0593,,100,25.0,1.5,3.6,0.5,
+Rujak cingur,TKPI_0594,,100,153.0,11.3,8.0,8.4,
+Sayur bunga pepaya,TKPI_0596,,100,49.0,1.7,9.8,0.3,
+Sayur garu,TKPI_0597,,100,178.0,2.6,10.6,13.9,
+Sayur kohu-kohu,TKPI_0598,,100,133.0,7.3,11.2,6.6,
+Sayur lilin-terubuk,TKPI_0599,,100,36.0,2.7,4.8,0.7,
+Sayur ndusuk,TKPI_0600,,100,49.0,3.1,3.6,2.5,high_sodium
+Sayur sop,TKPI_0601,,200,27.0,1.3,1.0,2.0,
+Sayur umbut kelapa,TKPI_0602,,100,67.0,5.2,5.1,2.9,
+Sayur umbut rotan,TKPI_0603,,100,57.0,5.4,3.1,2.6,
+Shabu-shabu,TKPI_0604,,100,88.0,3.2,0.8,8.0,high_sodium
+Semur jengkol,TKPI_0605,,100,212.0,6.0,29.1,10.0,
+Tinira ninahu nggaluku,TKPI_0606,,100,33.0,1.2,4.1,1.3,
+Tumis bayam bersantan,TKPI_0607,,100,48.0,1.4,2.6,4.2,high_saturated_fat
+Waluh balamak,TKPI_0608,,100,45.0,0.8,8.1,0.9,
+Woku ubi,TKPI_0609,,100,143.0,3.1,15.0,7.8,
+"Alpukat, segar (Avocado, fresh)",TKPI_0610,,100,85.0,0.9,7.7,6.5,
+"Anggur hutan, segar",TKPI_0611,,100,30.0,0.5,6.8,0.2,
+"Apel malang, segar (Apel, green, fresh)",TKPI_0612,,100,57.0,0.5,12.8,0.4,
+"Apel, segar",TKPI_0613,,100,58.0,0.3,14.9,0.4,
+"Arbai, segar (Arbein, fresh)",TKPI_0614,,100,37.0,0.8,8.3,0.5,
+"Belimbing, segar (Starfruit, fresh)",TKPI_0615,,100,36.0,0.4,8.8,0.4,acidic
+"Biwah, segar (Loquat, fresh)",TKPI_0616,,100,51.0,0.3,12.1,0.1,
+"Buah atung, segar",TKPI_0617,,100,23.0,0.8,5.2,0.2,
+"Buah kelenting, segar",TKPI_0618,,100,110.0,1.4,21.4,2.1,
+"Buah kom, segar",TKPI_0619,,100,264.0,4.0,59.6,1.1,
+"Buah mentega (Bisbul), segar (Persimmons, japanese, fresh)",TKPI_0620,,15,39.0,0.7,9.7,0.2,high_saturated_fat;contains_milk
+"Buah Naga Merah, segar",TKPI_0621,,100,71.0,1.7,9.1,3.1,
+"Buah Naga Putih, segar",TKPI_0622,,100,56.0,0.8,10.9,1.0,
+"Buah negri, segar (Passion-fruit (granadilla), fresh)",TKPI_0623,,100,55.0,1.2,12.2,0.1,
+"Buah nona, segar (Sugarapple, fresh)",TKPI_0624,,100,101.0,1.7,25.2,0.6,
+"Buah rotan, segar",TKPI_0625,,100,78.0,0.6,18.2,0.3,
+"Buah rukam, segar (Rukam, fresh)",TKPI_0626,,100,113.0,0.8,26.8,0.3,
+"Buah ruruhi, segar",TKPI_0627,,100,29.0,2.1,3.6,0.7,
+"Buah tuppa, segar",TKPI_0628,,100,67.0,0.4,15.9,0.2,
+"Carica papaya, segar (Papaya)",TKPI_0629,,100,24.0,1.9,3.7,0.2,spicy
+"Cempedak, segar (Chempedak)",TKPI_0630,,100,116.0,3.0,28.6,0.4,
+"Duku, segar",TKPI_0631,,100,63.0,1.0,16.1,0.2,
+"Durian, segar (Durian, fresh)",TKPI_0632,,100,134.0,2.5,28.0,3.0,
+"Duwet, segar (Jambolan, fresh)",TKPI_0633,,100,80.0,0.5,18.2,0.6,
+"Embacang, segar (Kuwini, fresh)",TKPI_0634,,100,98.0,1.4,25.4,0.2,
+"Encung asam, segar (Tamarillo, fresh)",TKPI_0635,,100,122.0,3.5,17.5,4.5,acidic
+"Erbis, segar (Passion-fruit (granadilla), fresh)",TKPI_0636,,100,70.0,0.6,18.9,0.0,
+Gandaria masak (Kundang),TKPI_0637,,100,68.0,0.7,18.0,0.1,
+"Gatep, segar (Chestnut, fresh)",TKPI_0638,,100,191.0,4.5,39.7,1.5,
+"Jambu air, segar (Roseapple, fresh)",TKPI_0639,,100,46.0,0.6,11.8,0.2,
+"Jambu biji (Guava, fresh)",TKPI_0640,,100,49.0,0.9,12.2,0.3,
+"Jambu bj putih tdk brbj (Guava, white, seedles, fresh)",TKPI_0641,,100,61.0,0.9,15.4,0.3,
+"Jambu bol, segar (Malay Apple, fresh)",TKPI_0642,,100,49.0,2.3,9.6,0.2,
+"Jambu monyet, segar (Cashew apple, fresh)",TKPI_0643,,100,64.0,0.7,15.8,0.6,
+"Jeruk bali, segar (Pummelo, fresh)",TKPI_0644,,100,48.0,0.6,12.4,0.2,acidic
+"Jeruk banjar, segar (Orange (banjar), fresh)",TKPI_0645,,100,61.0,0.8,14.1,0.2,acidic
+Jeruk garut-keprok (Mandarin),TKPI_0646,,100,44.0,0.8,10.9,0.3,acidic
+"Jeruk Kalamansi, segar",TKPI_0647,,100,39.0,0.3,8.9,0.3,acidic
+"Jeruk manis, segar (orange, fresh)",TKPI_0648,,100,45.0,0.9,11.2,0.2,acidic
+"Jeruk nipis, segar (Lime, fresh)",TKPI_0649,,100,44.0,0.5,10.0,0.2,acidic
+"Jeruk ragi, segar",TKPI_0650,,100,49.0,0.7,11.1,0.2,acidic
+"Kawista, segar (Wood apple, fresh)",TKPI_0651,,100,120.0,3.5,20.8,2.5,
+"Kedondong masak, segar (Ambarella, fresh)",TKPI_0652,,100,46.0,1.0,10.3,0.1,acidic
+"Kedondong, segar  (Ambarella, fresh)",TKPI_0653,,100,47.0,0.5,10.4,0.2,acidic
+"Kelapa hutan, kering",TKPI_0654,,100,623.0,2.0,36.5,52.1,high_saturated_fat
+"Kelapa muda, daging, segar (Coconut, flesh, Young, fresh )",TKPI_0655,,100,68.0,1.0,14.0,0.9,
+"Kemang, segar (Kemang, fresh)",TKPI_0656,,100,48.0,1.0,11.9,0.2,
+"Kesemek, segar (Persimmons, fresh)",TKPI_0657,,100,78.0,0.8,20.0,0.4,
+"Kokosan, segar (Langsat, fresh)",TKPI_0658,,100,86.0,1.6,13.0,0.2,
+"Kranji, segar (Sweet inga, fresh)",TKPI_0659,,100,315.0,2.1,73.5,1.4,
+"Langsat, segar (Langsat, fresh)",TKPI_0660,,100,56.0,0.9,14.3,0.2,
+"Lemon, segar (Lemon, fresh)",TKPI_0661,,100,34.0,0.5,6.2,0.8,acidic
+"Lontar, segar (Palmyra palm, fresh)",TKPI_0662,,100,27.0,0.4,6.0,0.2,
+"Mangga, segar (Mango, fresh)",TKPI_0663,,100,52.0,0.7,12.3,0.0,
+"Mangga benggala, segar (Mango, benggala, fresh)",TKPI_0664,,100,63.0,2.4,12.4,0.4,
+"Mangga gedung, segar (Mango, gedung, fresh)",TKPI_0665,,100,44.0,0.7,11.2,0.2,
+"Mangga golek, segar (Mango, golek, fresh)",TKPI_0666,,100,63.0,0.5,16.7,0.2,
+"Mangga harumanis, segar (Mango, harumanis, fresh)",TKPI_0667,,100,46.0,0.4,11.9,0.2,
+"Mangga indramayu, segar (Mango, indramayu, fresh)",TKPI_0668,,100,72.0,0.8,18.7,0.2,
+"Mangga kopek, segar (Mango, kopek, fresh)",TKPI_0669,,100,56.0,0.4,14.6,0.2,
+"Mangga kwini, segar (Mango, kwini, fresh)",TKPI_0670,,100,86.0,0.7,19.8,0.5,
+"Mangga manalagi, segar (Mango, manalagi, fresh)",TKPI_0671,,100,133.0,1.0,32.1,0.1,
+"Mangga muda, segar (Mango, unripe, fresh)",TKPI_0672,,100,59.0,0.5,15.1,0.4,acidic
+"Manggis, segar (Mangosteen, fresh)",TKPI_0673,,100,63.0,0.6,15.6,0.6,
+"Markisa, segar (Giant Granadilla, fresh)",TKPI_0674,,100,144.0,3.5,29.8,1.2,acidic
+"Matoa, segar (Matoa, fresh)",TKPI_0675,,100,90.0,1.2,21.1,0.1,
+"Melon, segar",TKPI_0676,,100,37.0,0.6,7.8,0.4,
+"Menteng, segar (Kepundung, fresh)",TKPI_0677,,100,65.0,1.7,16.1,0.3,
+"Nanas palembang, segar (Pineapple,palembang,  fresh)",TKPI_0678,,100,58.0,0.7,13.3,0.2,acidic
+"Nanas, segar (Pineapple, fresh)",TKPI_0679,,100,40.0,0.6,9.9,0.3,acidic
+"Nangka masak pohon, segar (Jack fruit, fresh)",TKPI_0680,,100,106.0,1.2,27.6,0.3,
+"Pala, daging, segar (Nutmeg, flesh, fresh)",TKPI_0681,,100,42.0,0.3,10.9,0.2,
+"Pepaya, segar (Papaya, fresh)",TKPI_0682,,100,46.0,0.5,12.2,0.1,
+"Pisang ambon, segar (Banana, fresh)",TKPI_0683,,100,108.0,1.0,24.3,0.8,
+"Pisang angleng (pisang ampyang), segar (Banana, ampyang, fresh)",TKPI_0684,,100,68.0,1.3,17.2,0.2,
+"Pisang ayam, segar (Banana, ayam, fresh)",TKPI_0685,,100,120.0,1.1,26.8,0.2,
+"Pisang gapi, segar  (Banana, gapi, fresh)",TKPI_0686,,100,131.0,1.6,31.1,0.1,
+"Pisang goroho, segar (Banana, goroho, fresh)",TKPI_0687,,100,119.0,1.5,27.9,0.2,
+"Pisang hijau, segar (Banana, hijau, fresh)",TKPI_0688,,100,121.0,1.0,28.9,0.1,
+"Pisang kayu, segar (Banana, kayu, fresh)",TKPI_0689,,100,100.0,1.4,23.6,0.5,
+"Pisang kepok, segar (Banana, kepok, fresh)",TKPI_0690,,100,109.0,0.8,26.3,0.5,
+"Pisang ketip, segar (Banana, ketip, fresh)",TKPI_0691,,100,145.0,1.1,34.5,0.3,
+"Pisang kidang, segar (Banana, kidang, fresh)",TKPI_0692,,100,96.0,1.0,22.5,0.2,
+"Pisang lampung, segar (Banana, lamoung, fresh)",TKPI_0693,,100,99.0,1.3,25.6,0.2,
+"Pisang mas bali ampenan, segar  (Banana, mas bali ampenan, fresh)",TKPI_0694,,100,92.0,1.4,21.0,0.2,
+"Pisang mas bali kopang, segar (Banana, mas bali, fresh)",TKPI_0695,,100,127.0,1.4,31.8,0.2,
+"Pisang mas, segar (Banana, mas, fresh)",TKPI_0696,,100,127.0,1.4,33.6,0.2,
+"Pisang raja sereh, segar (Banana raja sereh, fresh)",TKPI_0697,,100,108.0,1.3,28.2,0.3,
+"Pisang raja, segar (Banana raja, fresh)",TKPI_0698,,100,120.0,1.2,31.8,0.2,
+"Pisang rotan, segar (Banana, rotan, fresh)",TKPI_0699,,100,98.0,1.3,20.5,1.2,
+"Pisang talas, segar (Banana, talas, fresh)",TKPI_0700,,100,113.0,1.2,26.7,0.2,
+Pisang tujuh bulan (Banana),TKPI_0701,,100,94.0,0.6,22.5,0.2,
+"Pisang ua, segar (Banana, ua. Fresh)",TKPI_0702,,100,128.0,0.8,30.2,0.5,
+"Pisang uli, segar (Banana, uli, fresh)",TKPI_0703,,100,134.0,1.1,35.5,0.5,
+"Purut, segar (Lime, wild (Purut))",TKPI_0704,,100,76.0,4.1,15.2,1.1,
+"Rambutan binjai, segar (Rambutan)",TKPI_0705,,100,76.0,0.5,18.0,0.2,
+"Rambutan, segar (Rambutan)",TKPI_0706,,100,69.0,0.9,18.1,0.1,
+"Salak bali, segar (snake fruit, bali,fresh)",TKPI_0707,,100,57.0,0.5,13.6,0.1,
+"Salak medan, segar (snake fruit, medan, fresh)",TKPI_0708,,100,55.0,0.4,12.8,0.2,
+"Salak pondoh, segar (snake fruit, pondoh, fresh)",TKPI_0709,,100,87.0,0.8,20.1,0.4,
+"Salak, segar (snake fruit, fresh)",TKPI_0710,,100,77.0,0.4,20.9,0.0,
+"Sawo duren, segar (Sapodilla, fresh)",TKPI_0711,,100,64.0,1.0,8.0,3.1,
+"Sawo kecik, segar (Sapodilla, fresh)",TKPI_0712,,100,111.0,0.9,21.6,2.3,
+"Sawo Manila, segar (Sapodilla, manila, fresh)",TKPI_0713,,100,92.0,0.5,22.4,1.1,contains_seafood
+"Semangka, segar (Water melon, fresh)",TKPI_0714,,100,28.0,0.5,6.9,0.2,
+"Sirsak, segar (Soursop, fresh)",TKPI_0715,,200,65.0,1.0,16.3,0.3,
+"Sowa, segar",TKPI_0716,,100,48.0,1.6,9.1,0.6,
+"Srikaya, segar (Sugar apple,fresh)",TKPI_0717,,100,63.0,1.1,13.9,0.5,
+"Sukun muda, segar (Breadfruit, young, fresh)",TKPI_0718,,100,119.0,1.4,28.1,0.2,
+"Sukun tua, segar (Breadfruit, fresh)",TKPI_0719,,100,126.0,1.6,24.5,0.2,
+"Vigus, segar",TKPI_0720,,100,44.0,2.4,8.3,0.1,
+"Wani, segar",TKPI_0721,,100,74.0,0.8,17.1,0.3,
+Barongko,TKPI_0722,,100,159.0,3.1,23.5,5.8,
+Dodol nanas,TKPI_0723,,100,338.0,1.5,80.3,1.2,high_sugar;acidic
+Getuk pisang,TKPI_0724,,100,144.0,1.1,34.1,0.4,
+Keripik lampung,TKPI_0725,,25,485.0,1.7,69.7,22.2,high_saturated_fat;fried
+Ledre pisang,TKPI_0726,,100,405.0,4.8,84.9,5.1,
+Lempog durian,TKPI_0727,,100,320.0,3.5,63.7,5.7,
+Loka anjoro,TKPI_0728,,100,163.0,1.1,30.0,4.3,
+Rica-rica taipa,TKPI_0729,,100,49.0,1.6,10.0,0.3,high_sodium;spicy
+Rujak aceh,TKPI_0730,,100,82.0,0.4,19.7,0.3,
+Sale kesemek,TKPI_0731,,100,296.0,1.1,71.4,0.6,
+Sale pisang siam,TKPI_0732,,100,281.0,2.4,66.1,0.7,
+"Sale pisang, cilacap",TKPI_0733,,100,295.0,2.3,66.9,2.1,
+Sanggara belanda,TKPI_0734,,100,242.0,6.4,38.2,7.1,
+Tepung Pisang,TKPI_0735,,100,338.0,2.9,80.6,0.4,
+Tepung Sukun,TKPI_0736,,100,353.0,2.9,84.4,0.5,
+Abon haruwan,TKPI_0737,,100,513.0,23.7,21.3,37.0,high_sodium;high_saturated_fat
+"Anak sapi, daging, gemuk, segar (Veal, meat, high fat, fresh)",TKPI_0738,,80,184.0,18.8,0.0,14.0,
+"Anak sapi, daging, kurus, segar (Veal, meat, high fat, fresh)",TKPI_0739,,80,174.0,19.6,0.0,10.0,
+"Anak sapi, daging, sedang, segar (Veal, meat, fresh)",TKPI_0740,,80,190.0,19.1,0.0,12.0,
+"Angsa, daging, segar (Goose, meat, fresh)",TKPI_0741,,80,349.0,16.4,0.0,31.5,high_saturated_fat
+"Ayam, daging, segar (Chicken, meat, fresh)",TKPI_0742,,80,298.0,18.2,0.0,25.0,high_saturated_fat
+"Ayam, dideh/darah, segar (Black puding (chicken blood), fresh)",TKPI_0743,,80,75.0,13.8,0.7,1.9,
+"Ayam, hati, segar (Chicken liver, raw)",TKPI_0744,,80,261.0,27.4,1.6,16.1,high_sodium;high_purine
+"Babi, daging, gemuk,segar (Pork, medium fat, fresh)",TKPI_0745,,80,453.0,11.9,0.0,45.0,high_saturated_fat
+"Babi, daging, kurus, segar (Pork, lean, fresh)",TKPI_0746,,80,371.0,14.1,0.0,35.0,high_saturated_fat
+"Babi, ginjal, segar (Kidney, pork, fresh)",TKPI_0747,,80,110.0,16.3,0.8,4.6,high_purine
+"Babi, hati, segar (Liver, pork, fresh)",TKPI_0748,,80,129.0,19.7,1.7,4.8,high_purine
+"Bebek (itik), daging, segar (Duck, meat, fresh)",TKPI_0749,,80,321.0,16.0,0.0,28.6,high_saturated_fat
+"Bebek alabio, daging, segar (Duck, alabio, meat, fresh)",TKPI_0750,,80,303.0,11.3,3.7,27.0,high_saturated_fat
+"Belibis, daging, segar (Whistling duck, meat, fresh)",TKPI_0751,,80,131.0,20.2,2.8,4.3,
+"Burung, sarang, segar",TKPI_0752,,80,281.0,37.5,32.1,0.3,
+"Domba, daging, gemuk, segar (Lamb, meat, high fat, fresh)",TKPI_0753,,80,317.0,15.7,0.0,27.7,high_saturated_fat
+"Domba, daging, kurus,  segar (Lamb, meat, low fat, fresh)",TKPI_0754,,80,202.0,17.1,0.0,14.8,
+"Domba, ginjal, segar (Kidney, lamb, fresh)",TKPI_0755,,80,100.0,16.6,1.0,3.3,high_purine
+"Kambing, daging, segar (Goat, meat, fresh)",TKPI_0756,,80,149.0,16.6,0.0,9.2,
+"Kelinci, daging, segar (Rabbit, meat, fresh)",TKPI_0757,,80,142.0,16.9,0.0,7.8,
+"Kerbau, daging, segar (Buffalo, meat, fresh)",TKPI_0758,,80,79.0,18.7,0.0,0.5,
+"Kuda, daging, segar (Horse, meat, fresh)",TKPI_0759,,80,113.0,18.1,0.9,4.1,
+"Sapi, babat, segar (Tripe, fresh)",TKPI_0760,,80,108.0,17.6,0.0,4.2,high_purine
+"Sapi, daging, gemuk, segar (Beef, high fat, fresh)",TKPI_0761,,80,273.0,17.5,0.0,22.0,high_saturated_fat
+"Sapi, daging, kurus, segar (Beef, low fat, fresh)",TKPI_0762,,80,174.0,19.6,0.0,10.0,
+"Sapi, daging, lemak sedang, segar (Beef, medium fat, fresh)",TKPI_0763,,80,201.0,18.8,0.0,14.0,high_saturated_fat
+"Sapi, daleman, segar (Offal, beef, fresh)",TKPI_0764,,80,183.0,12.0,1.4,14.4,
+"Sapi, dideh/darah (Black puding (cow's blood), fresh)",TKPI_0765,,80,98.0,21.9,0.0,1.1,
+"Sapi, ginjal, segar (Kidney, beef, fresh)",TKPI_0766,,80,137.0,15.0,0.9,8.1,high_purine
+"Sapi, keleponan, segar (Tripe, beef, fresh)",TKPI_0767,,80,84.0,10.5,0.2,4.6,
+"Sapi, liver, segar (Liver, beef, fresh)",TKPI_0768,,80,132.0,19.7,6.0,3.2,
+"Sapi, otak, segar (Brain, beef, fresh)",TKPI_0769,,80,123.0,10.4,0.8,8.6,high_purine
+"Sapi, usus, segar",TKPI_0770,,80,126.0,14.0,1.5,7.2,high_purine
+"Ulat sagu segar (Caterpillar, sago palm, fresh)",TKPI_0771,,80,241.0,5.8,5.8,21.6,high_saturated_fat
+"Ayam, ampela, goreng",TKPI_0772,,80,270.0,32.3,9.9,11.2,high_sodium;fried;high_purine
+"Ayam, usus, goreng",TKPI_0773,,80,473.0,45.2,13.9,26.3,high_saturated_fat;fried;high_purine
+"Bebek, daging, goreng",TKPI_0774,,80,300.0,24.0,4.5,20.7,high_saturated_fat;fried
+"Buaya, daging, dendeng, mentah",TKPI_0775,,80,365.0,49.6,30.8,4.8,high_sodium
+Ham,TKPI_0776,,80,384.0,16.9,0.3,35.0,high_saturated_fat
+"Itik alabio, daging, dendeng, mentah",TKPI_0777,,80,496.0,30.3,18.4,33.5,high_sodium;high_saturated_fat
+Kerupuk urat,TKPI_0778,,25,588.0,53.7,1.2,40.9,high_sodium;high_saturated_fat;fried
+"Menjangan, daging, dendeng, mentah",TKPI_0779,,80,322.0,55.8,22.7,2.0,high_sodium
+"Punai, daging, goreng",TKPI_0780,,80,224.0,26.2,4.4,11.3,fried
+"Rusa, daging, dendeng, mentah",TKPI_0781,,80,536.0,40.5,0.0,41.5,high_sodium;high_saturated_fat
+"Sapi, abon",TKPI_0782,,80,212.0,18.0,59.3,10.6,high_sodium
+"Sapi, abon, asli",TKPI_0783,,80,358.0,14.6,38.6,16.1,high_sodium
+"Sapi, daging, asap",TKPI_0784,,80,182.0,32.0,0.0,6.0,high_sodium
+"Sapi, daging, dendeng, mentah",TKPI_0785,,80,301.0,55.0,0.0,9.0,high_sodium
+"Sapi, daging, kornet",TKPI_0786,,80,289.0,16.0,0.0,25.0,high_sodium;high_saturated_fat
+"Sapi, daging, sosis (Worst)",TKPI_0787,,80,448.0,14.5,2.3,42.3,high_sodium;high_saturated_fat
+"Sapi, hati, sosis (liverworst)",TKPI_0788,,80,274.0,16.0,3.0,22.0,high_sodium;high_saturated_fat;high_purine
+"Sapi, paru, dendeng, mentah",TKPI_0789,,80,360.0,57.3,19.2,6.0,high_sodium;high_purine
+"Sapi, paru, goreng",TKPI_0790,,80,268.0,23.9,14.5,12.7,high_sodium;fried;high_purine
+"Ulat sagu, panggang",TKPI_0791,,80,380.0,11.9,14.9,30.3,high_saturated_fat
+"Ayam goreng church texas, dada",TKPI_0792,,80,338.0,35.2,0.4,20.6,high_sodium;high_saturated_fat;fried
+"Ayam goreng church,texas paha",TKPI_0793,,80,287.0,31.0,1.7,15.7,high_sodium;fried
+"Ayam goreng church texas, sayap",TKPI_0794,,80,295.0,34.0,1.5,16.0,high_sodium;fried
+"Ayam goreng kalasan, paha",TKPI_0795,,80,275.0,37.4,1.3,12.2,fried
+"Ayam goreng kentucky, dada",TKPI_0796,,80,298.0,34.2,0.1,16.8,high_sodium;fried
+"Ayam goreng Kentucky, paha",TKPI_0797,,80,286.0,32.1,1.1,16.1,high_sodium;fried
+"Ayam  goreng Kentucky,sayap",TKPI_0798,,80,297.0,35.9,1.6,15.2,high_sodium;fried
+Ayam goreng mbok berek dada,TKPI_0799,,80,295.0,39.2,1.0,13.6,fried
+"Ayam goreng pasundan, dada",TKPI_0800,,80,246.0,37.9,0.7,9.0,fried
+"Ayam goreng pasundan, paha",TKPI_0801,,80,245.0,33.1,0.3,11.4,fried
+"Ayam goreng pioneer, dada",TKPI_0802,,80,295.0,37.4,0.6,14.7,fried
+"Ayam goreng sukabumi, dada",TKPI_0803,,80,244.0,36.7,1.0,9.2,fried
+"Ayam goreng sukabumi, paha",TKPI_0804,,80,283.0,35.7,0.5,14.3,fried
+"Ayam taliwang, masakan",TKPI_0805,,80,264.0,18.2,2.7,20.1,high_sodium;high_saturated_fat
+"Babi hutan masak rica, masakan",TKPI_0806,,80,491.0,24.6,0.2,16.3,high_sodium;spicy
+Beef burger,TKPI_0807,,80,258.0,10.6,32.5,9.5,high_sodium
+"Beef teriyaki, masakan",TKPI_0808,,80,151.0,8.6,22.3,3.1,high_purine;contains_seafood
+"Beef yakiniku, masakan",TKPI_0809,,80,132.0,9.8,20.7,1.1,high_sodium
+Brongkos,TKPI_0810,,80,141.0,15.3,12.6,3.3,
+"Bulgogi, masakan",TKPI_0811,,80,72.0,11.4,1.4,4.9,high_sodium
+"Chicken teriyaki, masakan",TKPI_0812,,80,168.0,13.0,7.5,9.6,high_sodium;high_purine;contains_seafood
+"Chikiniku, masakan",TKPI_0813,,80,143.0,9.8,22.8,1.4,high_sodium
+"Coto mangkasara, kuda, masakan",TKPI_0814,,80,96.0,6.8,3.8,5.9,
+"Coto mangkasara, sapi, masakan",TKPI_0815,,80,84.0,6.0,1.4,6.0,
+"Djibokum, masakan",TKPI_0816,,80,248.0,10.0,40.9,2.3,high_sodium
+"Empal (daging) Goreng, masakan",TKPI_0817,,80,248.0,36.2,10.1,6.9,high_sodium;fried
+Gulai kambing,TKPI_0818,,15,126.0,4.2,6.2,9.4,high_sugar;high_saturated_fat
+"Jangang bintatoeng, masakan",TKPI_0819,,80,107.0,5.3,16.5,2.2,high_sodium
+"Kalio ayam, masakan",TKPI_0820,,80,203.0,16.0,4.4,13.5,high_sodium;spicy
+"Kalio jeroan, masakan",TKPI_0821,,80,163.0,16.5,4.1,9.0,high_sodium;spicy;high_purine
+"Kalio kikil (tunjang), masakan",TKPI_0822,,80,122.0,13.8,3.9,5.7,high_sodium;spicy
+"Kalio otak, masakan",TKPI_0823,,80,157.0,8.1,11.4,8.8,high_sodium;spicy;high_purine
+"Lawar babi, masakan",TKPI_0824,,80,174.0,17.0,3.0,10.0,
+"Lawar penyu, masakan",TKPI_0825,,80,141.0,23.0,7.6,1.5,
+"Lawara jangang, masakan",TKPI_0826,,80,159.0,5.0,10.1,10.9,high_sodium
+"Naan maran sapi, masakan",TKPI_0827,,80,478.0,38.3,5.1,33.9,high_saturated_fat
+"Nasu likku, masakan",TKPI_0828,,80,196.0,14.5,15.9,8.3,
+"Oramu ninahu ndawa olaho, masakan",TKPI_0829,,80,117.0,13.7,4.3,5.0,
+"Paniki masak santan, masakan",TKPI_0830,,80,460.0,28.5,7.2,35.2,high_sodium;high_saturated_fat
+"Pelolah manuk, masakan",TKPI_0831,,80,219.0,19.7,4.4,13.6,high_sodium
+"Rawon, masakan",TKPI_0832,,200,60.0,5.4,4.0,2.5,
+"Rendang sapi, masakan",TKPI_0833,,80,193.0,22.6,7.8,7.9,high_saturated_fat;spicy
+"RW, anjing, masakan",TKPI_0834,,80,198.0,24.6,0.9,10.7,high_sodium
+"Sate, penyu, masakan",TKPI_0835,,80,179.0,22.5,13.3,3.5,contains_peanut
+"Sate pusut, masakan",TKPI_0836,,80,274.0,12.9,13.6,18.6,high_sodium;contains_peanut
+"Penyu, serapah, masakan",TKPI_0837,,80,174.0,13.1,2.2,12.2,
+"Sie reuboh, masakan",TKPI_0838,,80,474.0,11.2,11.7,42.5,high_sodium;high_saturated_fat
+"Sop buntut, masakan",TKPI_0839,,200,71.0,7.5,2.2,3.6,high_sodium
+"Sop daging sapi, masakan",TKPI_0840,,200,49.0,5.8,5.3,0.5,
+"Sop kaki sapi, masakan",TKPI_0841,,200,68.0,9.0,3.7,1.9,high_sodium
+"Sop kambing, masakan",TKPI_0842,,200,34.0,5.5,1.1,0.8,
+"Sop konro, masakan",TKPI_0843,,200,71.0,7.4,4.5,2.6,
+"Sop saudara, masakan",TKPI_0844,,200,89.0,7.2,3.9,5.0,
+"Soto bandung, masakan",TKPI_0845,,200,42.0,3.9,2.8,1.7,high_sodium
+"Soto banjar, masakan",TKPI_0846,,200,110.0,2.9,3.2,9.5,high_sodium
+"Soto betawi, masakan",TKPI_0847,,200,135.0,2.5,11.5,8.8,high_sodium
+"Soto jeroan, masakan",TKPI_0848,,200,92.0,11.8,1.4,4.3,high_sodium;high_purine
+"Soto kudus, masakan",TKPI_0849,,200,38.0,2.6,1.8,2.3,high_sodium
+"Soto madura, masakan",TKPI_0850,,200,60.0,3.5,1.3,4.5,high_sodium;high_sugar
+"Soto padang, masakan",TKPI_0851,,200,127.0,5.9,11.0,6.6,high_sodium
+"Soto pekalongan, masakan",TKPI_0852,,200,94.0,3.0,5.1,6.8,high_sodium
+"Soto pemalang, masakan",TKPI_0853,,200,75.0,3.6,3.5,5.2,high_sodium
+"Soto sukaraja, masakan",TKPI_0854,,200,80.0,3.2,9.0,3.5,high_sodium
+"Soto sulung, masakan",TKPI_0855,,200,86.0,2.3,0.0,8.5,high_sodium
+"Sukiyaki, masakan",TKPI_0856,,80,75.0,5.6,12.2,0.4,high_sodium
+"Tedong pallu basa, masakan",TKPI_0857,,80,83.0,10.4,2.8,3.4,
+"Tikus rica, masakan",TKPI_0858,,80,257.0,18.8,3.8,18.5,high_sodium;spicy
+"Tinoransa, masakan",TKPI_0859,,80,516.0,17.7,0.0,49.5,high_sodium;high_saturated_fat
+"Belut, segar (Asian swamp eel, fresh)",TKPI_0860,,80,70.0,14.6,1.0,0.8,contains_seafood
+"Belut,laut, segar (Eel, fresh)",TKPI_0861,,80,93.0,12.8,6.1,1.5,contains_seafood
+"Cumi-cumi, segar (Squid, fresh)",TKPI_0862,,80,75.0,16.1,0.1,0.7,high_purine;contains_seafood
+"Ikan bader, segar (Silver barb, fresh)",TKPI_0863,,80,193.0,19.0,0.0,13.0,contains_seafood
+"Ikan balong, segar",TKPI_0864,,80,107.0,16.5,1.5,3.9,contains_seafood
+"Ikan bambangan, segar (Humphead Snapper, fresh)",TKPI_0865,,80,112.0,20.0,3.7,1.3,contains_seafood
+"Ikan bandeng, segar (Milkfish, raw)",TKPI_0866,,80,123.0,20.0,0.0,4.8,contains_seafood
+"Ikan banjar, segar",TKPI_0867,,80,111.0,19.4,4.8,0.9,contains_seafood
+"Ikan baronang, segar (Golden-lined spinefoot, fresh)",TKPI_0868,,80,78.0,14.5,3.7,0.6,contains_seafood
+"Ikan batung, segar (Indonesian-Shortfin Eel)",TKPI_0869,,80,115.0,14.5,4.2,4.6,contains_seafood
+"Ikan baung, segar (Asian river catfish, fresh)",TKPI_0870,,80,123.0,15.1,3.3,5.5,contains_seafood
+"Ikan bawal, segar (Silver Pomfret, fresh)",TKPI_0871,,80,91.0,19.0,0.0,1.7,contains_seafood
+"Ikan Belida, segar (Indonesian featherback, fresh)",TKPI_0872,,80,80.0,14.7,2.2,1.4,contains_seafood
+"Ikan beunteur, segar (Spotted Barb, fresh)",TKPI_0873,,80,109.0,17.0,0.0,4.0,contains_seafood
+"Ikan biawan, segar (Kissing goorami, fresh)",TKPI_0874,,80,90.0,14.9,2.1,2.5,contains_seafood
+"Ikan bili, segar (Minnows, fresh)",TKPI_0875,,80,88.0,14.2,6.2,0.7,contains_seafood
+"Ikan bubara, segar",TKPI_0876,,80,100.0,14.7,4.9,2.4,contains_seafood
+"Ikan bulan-bulan, segar (Indo-Pacifik Tarpon, fresh)",TKPI_0877,,80,134.0,25.5,5.0,1.3,contains_seafood
+"Ikan cakalang, segar (Scipjack tuna, fresh)",TKPI_0878,,80,107.0,19.6,5.5,0.7,contains_seafood
+"Ikan cakalang, hati, segar (Scipjack tuna, fresh)",TKPI_0879,,80,120.0,11.3,10.0,3.9,high_sodium;high_purine;contains_seafood
+"Ikan cakalang, jantung, segar (Scipjack tuna, fresh)",TKPI_0880,,80,116.0,11.2,10.2,1.2,contains_seafood
+"Ikan cakalang, perut, segar (Scipjack tuna, fresh)",TKPI_0881,,80,86.0,10.2,8.7,1.1,contains_seafood
+"Ikan daun, segar (Leaffish, fresh)",TKPI_0882,,80,101.0,11.5,4.6,4.1,contains_seafood
+"Ikan ekor kuning, segar (Yellowtail, fish, fresh)",TKPI_0883,,80,108.0,22.3,2.1,1.2,contains_seafood
+"Ikan gabus, segar (Asian snakehead, fresh)",TKPI_0884,,80,80.0,16.2,2.6,0.5,contains_seafood
+"Ikan heu, segar",TKPI_0885,,80,81.0,10.0,6.6,1.6,contains_seafood
+"Ikan hitam, segar (Black Sharkminnow, fresh)",TKPI_0886,,80,101.0,10.3,6.7,3.7,contains_seafood
+"Ikan hiu, segar (Fish, shark, fresh)",TKPI_0887,,80,57.0,10.7,2.2,0.3,contains_seafood
+"Ikan kacangan, segar",TKPI_0888,,25,77.0,15.6,1.6,0.9,contains_seafood
+"Ikan kakap, segar",TKPI_0889,,80,92.0,20.0,0.0,0.7,contains_seafood
+"Ikan kakatua, segar",TKPI_0890,,80,82.0,11.4,6.4,1.2,contains_seafood
+"Ikan kalaban, segar (Minnows, fresh)",TKPI_0891,,80,77.0,16.4,1.3,0.7,contains_seafood
+"Ikan kamera (kakap merah), segar",TKPI_0892,,80,86.0,19.7,0.0,0.8,contains_seafood
+"Ikan kapar, segar (Malay Combtail, fresh)",TKPI_0893,,80,132.0,17.0,0.8,6.7,contains_seafood
+"Ikan kawalinya, segar (Indian mackerel, fresh)",TKPI_0894,,80,110.0,12.6,5.4,4.2,contains_seafood
+"Ikan keru-keru, segar (Puffers, fresh)",TKPI_0895,,80,93.0,16.5,0.8,2.1,contains_seafood
+"Ikan kima, segar (Clam, shell, fresh)",TKPI_0896,,80,70.0,10.8,5.2,0.7,contains_seafood
+"Ikan lais, segar (Sheatfish, fresh)",TKPI_0897,,80,161.0,11.9,2.4,11.5,contains_seafood
+"Ikan layang, segar (Indian scad, fresh)",TKPI_0898,,80,109.0,22.0,0.0,1.7,contains_seafood
+"Ikan layur, segar (Hairtail, fresh)",TKPI_0899,,80,82.0,18.0,0.4,1.0,contains_seafood
+"Ikan lehoma, segar (Indian mackerel, fresh)",TKPI_0900,,80,90.0,20.4,0.0,0.9,contains_seafood
+"Ikan lemuru, segar (Bali sardinella, fresh)",TKPI_0901,,80,112.0,20.0,0.0,3.0,contains_seafood
+"Ikan lidah, segar (Flatfishes, fresh)",TKPI_0902,,80,104.0,15.6,2.0,3.2,contains_seafood
+"Ikan malalugis, segar",TKPI_0903,,80,99.0,20.6,0.9,1.4,contains_seafood
+"Ikan mamar merah, segar",TKPI_0904,,80,115.0,15.3,4.4,4.0,contains_seafood
+"Ikan mas, segar (Common carp, fresh)",TKPI_0905,,80,86.0,16.0,0.0,2.0,contains_seafood
+"Ikan mayong, segar",TKPI_0906,,80,97.0,17.9,0.4,2.0,contains_seafood
+"Ikan mujahir, segar (Mozambique tilapia, fresh)",TKPI_0907,,80,89.0,18.7,0.0,1.0,contains_seafood
+"Ikan nasu metti, segar",TKPI_0908,,80,154.0,16.8,10.5,5.0,high_sodium;contains_seafood
+"Ikan oci, kembung, segar (Indian mackerels, fresh)",TKPI_0909,,80,125.0,21.3,2.2,3.4,contains_seafood
+"Ikan paling, segar",TKPI_0910,,80,303.0,14.0,0.0,27.0,high_saturated_fat;contains_seafood
+"Ikan papuyu/ betok, segar (Climbing perch, fresh)",TKPI_0911,,80,120.0,14.3,4.6,4.9,contains_seafood
+"Ikan patin, segar (Striped catfish, fresh)",TKPI_0912,,80,132.0,17.0,1.1,6.6,contains_seafood
+"Ikan pomo, segar",TKPI_0913,,80,147.0,22.5,2.6,5.2,contains_seafood
+"Ikan puntin, segar (Bagrdi catfish, fresh)",TKPI_0914,,80,76.0,14.4,2.2,1.1,contains_seafood
+"Ikan saluang, segar (Rasboras fish, fresh)",TKPI_0915,,80,113.0,13.9,3.4,4.9,contains_seafood
+"Ikan sarden, segar (Herrings, fresh)",TKPI_0916,,80,109.0,19.9,3.4,1.8,high_purine;contains_seafood
+"Ikan selar, segar (Scadfish, fresh)",TKPI_0917,,80,100.0,18.8,0.0,2.2,contains_seafood
+"Ikan sepat, segar (Snakeskin gourami, fresh)",TKPI_0918,,80,84.0,15.2,4.7,0.6,contains_seafood
+"Ikan sidat, segar (Shortfin Eel, fresh)",TKPI_0919,,80,81.0,11.4,3.8,1.9,contains_seafood
+"Ikan sunu, segar (Leopard coralgrouper, fresh)",TKPI_0920,,80,111.0,13.3,6.7,3.4,contains_seafood
+"Ikan tahuman, segar",TKPI_0921,,80,88.0,15.9,4.1,0.9,contains_seafood
+"Ikan tarmon, segar",TKPI_0922,,80,96.0,19.5,2.0,1.1,contains_seafood
+"Ikan telan, segar (spiny eel, fresh)",TKPI_0923,,80,95.0,15.8,6.5,0.7,contains_seafood
+"Ikan tembang, segar (Bonga shad, fresh)",TKPI_0924,,80,204.0,16.0,0.0,15.0,contains_seafood
+"Ikan tempahas, segar",TKPI_0925,,80,101.0,15.1,1.0,4.1,contains_seafood
+"Ikan terbang, segar (Flyingfishes, fresh)",TKPI_0926,,80,98.0,19.6,1.0,1.7,contains_seafood
+"Ikan teri, segar (Anchovies, fresh)",TKPI_0927,,80,74.0,10.3,4.1,1.4,high_sodium;high_purine;contains_seafood
+"Ikan titang, segar (Spotted scat,fresh)",TKPI_0928,,80,82.0,17.4,2.3,0.4,contains_seafood
+"Ikan tongkol, segar (Tuna, fresh)",TKPI_0929,,80,100.0,13.7,8.0,1.5,contains_seafood
+"Ikan turi, segar",TKPI_0930,,80,96.0,19.2,0.2,2.0,contains_seafood
+"Keong, segar (Snail, fresh)",TKPI_0931,,80,64.0,12.0,2.0,1.0,contains_seafood
+"Kepiting, segar (Crab, fresh)",TKPI_0932,,80,151.0,13.8,14.1,3.8,high_purine;contains_seafood
+"Kerang, segar",TKPI_0933,,80,101.0,14.4,3.9,2.6,high_purine;contains_seafood
+"Kodok, segar (Frog, fresh)",TKPI_0934,,80,73.0,16.4,0.0,0.3,contains_seafood
+"Kura-kura, segar (Turtles, fresh)",TKPI_0935,,80,83.0,19.1,0.0,0.2,contains_seafood
+"Kuro, segar (Threadfin, fresh)",TKPI_0936,,80,87.0,16.0,1.0,2.2,contains_seafood
+"Lokan, segar",TKPI_0937,,80,217.0,11.0,5.1,1.7,contains_seafood
+"Rajungan, segar",TKPI_0938,,80,76.0,12.1,2.4,2.0,high_purine;contains_seafood
+"Rebon, udang kecil, segar",TKPI_0939,,80,81.0,16.2,0.7,1.2,high_purine;contains_seafood
+Rusip,TKPI_0940,,80,110.0,11.5,11.7,2.0,contains_seafood
+"Udang galah, segar (Giant river prawn, fresh)",TKPI_0941,,80,81.0,16.5,3.0,0.3,high_purine;contains_seafood
+"Udang, besar, segar (Tiger prawn, fresh)",TKPI_0942,,80,56.0,11.4,1.2,0.6,high_purine;contains_seafood
+"Udang, segar (Shrimp, fresh)",TKPI_0943,,80,91.0,21.0,0.1,0.2,high_purine;contains_seafood
+"Bekicot, dendeng, mentah",TKPI_0944,,80,441.0,48.7,15.8,20.3,high_sodium;high_saturated_fat;contains_seafood
+"Belut, goreng (Asian swamp eel, fresh)",TKPI_0945,,80,417.0,25.9,32.0,19.4,fried;contains_seafood
+"Cumi-cumi, goreng (Squid, fried)",TKPI_0946,,80,265.0,40.6,0.0,10.1,fried;high_purine;contains_seafood
+"Ikan asin, kering",TKPI_0947,,80,193.0,42.0,0.0,1.5,high_sodium;contains_seafood
+"Ikan bandeng presto, masakan",TKPI_0948,,80,296.0,17.1,11.3,20.3,high_saturated_fat;contains_seafood
+"Ikan baung bakar (Asian river catfish, fresh)",TKPI_0949,,80,144.0,17.8,5.2,5.8,contains_seafood
+"Ikan Belida bakar (Indonesian featherback, fresh)",TKPI_0950,,80,128.0,18.0,7.2,3.0,contains_seafood
+"Ikan cakalang asap, mentah (Skipjack tuna, fish,smoked, raw)",TKPI_0951,,80,204.0,34.2,1.9,5.6,contains_seafood
+"Ikan cakalang asin, mentah (Skipjack tuna,fish, salted, raw)",TKPI_0952,,80,198.0,36.5,5.5,2.2,high_sodium;contains_seafood
+"Ikan calo/ peda, mentah",TKPI_0953,,80,81.0,11.4,3.8,1.9,contains_seafood
+"Ikan Gabus asap, mentah (Asian snakehead, fish, smoked)",TKPI_0954,,80,261.0,38.1,21.9,2.3,contains_seafood
+"Ikan Gabus, kering (Asian snakehead, fish, dried)",TKPI_0955,,80,268.0,58.0,0.0,4.0,contains_seafood
+"Ikan gete, goreng",TKPI_0956,,80,267.0,23.1,0.2,19.4,high_sodium;fried;contains_seafood
+"Ikan hiu, kering (Shark, fish, dried)",TKPI_0957,,80,298.0,46.3,20.2,3.6,high_sodium;contains_seafood
+"Ikan katombo, asin (Pargy, fish, salted)",TKPI_0958,,80,162.0,31.7,0.3,2.8,high_sodium;contains_seafood
+"Ikan kayu, kering",TKPI_0959,,80,302.0,70.7,0.4,1.9,contains_seafood
+Ikan Lais bakar,TKPI_0960,,80,147.0,17.5,5.4,6.5,contains_seafood
+"Ikan lomak asin, mentah",TKPI_0961,,80,258.0,40.3,18.9,2.3,high_sodium;contains_seafood
+Ikan Mas pepes,TKPI_0962,,80,209.0,15.2,11.8,11.3,contains_seafood
+Ikan mujahir goreng,TKPI_0963,,80,416.0,46.9,0.0,23.9,high_saturated_fat;fried;contains_seafood
+Ikan Mujahir pepes,TKPI_0964,,80,121.0,21.7,0.8,2.8,contains_seafood
+"Ikan mujahir, dendeng, mentah",TKPI_0965,,80,582.0,68.3,37.2,15.2,high_sodium;contains_seafood
+"Ikan Papuyu, bakar",TKPI_0966,,80,152.0,17.6,6.7,6.1,contains_seafood
+"Ikan Patin, bakar",TKPI_0967,,80,144.0,17.5,4.3,6.3,contains_seafood
+"Ikan peda banjar, mentah",TKPI_0968,,80,156.0,28.0,2.0,4.0,contains_seafood
+"Ikan pepetek, mentah (Ponyfish, fresh)",TKPI_0969,,80,176.0,32.0,2.0,4.4,contains_seafood
+"Ikan Pindang banjar, mentah",TKPI_0970,,80,157.0,28.0,1.8,4.2,contains_seafood
+"Ikan Pindang benggol, mentah",TKPI_0971,,80,170.0,31.0,0.0,4.2,contains_seafood
+"Ikan Pindang layang, mentah",TKPI_0972,,80,153.0,30.0,0.0,2.8,contains_seafood
+"Ikan Pindang selar, mentah",TKPI_0973,,80,142.0,27.0,0.0,3.0,contains_seafood
+"Ikan sale, mentah",TKPI_0974,,80,534.0,40.2,4.9,39.3,high_sodium;high_saturated_fat;contains_seafood
+"Ikan sale lais, mentah (Sheatfish)",TKPI_0975,,80,415.0,61.3,2.9,17.6,contains_seafood
+"Ikan saluang, kering, mentah (Rasborafish)",TKPI_0976,,80,284.0,34.1,14.6,9.9,high_sodium;contains_seafood
+"Ikan sanggang, masakan",TKPI_0977,,80,240.0,21.7,20.7,7.7,high_sodium;contains_seafood
+"Ikan selar kuning, cue, mentah (Black-banded trevally)",TKPI_0978,,80,138.0,27.0,0.0,3.3,contains_seafood
+"Ikan selar, kering, mentah (Trevally yellow-banded)",TKPI_0979,,80,194.0,38.0,0.0,3.5,contains_seafood
+"Ikan sepat, kering, mentah (Siamese gourami)",TKPI_0980,,80,289.0,38.0,0.0,14.0,contains_seafood
+"Ikan sunu, asin, mentah (Coral trout)",TKPI_0981,,80,199.0,34.1,7.1,3.8,high_sodium;contains_seafood
+"Ikan, tepung, mentah",TKPI_0982,,80,316.0,60.1,22.4,6.5,contains_seafood
+"Ikan Teri nasi, kering, mentah",TKPI_0983,,150,144.0,32.5,0.0,0.6,high_purine;contains_seafood
+"Ikan Teri, bubuk, mentah",TKPI_0984,,80,277.0,60.0,1.8,2.3,high_purine;contains_seafood
+"Ikan teri, kering, mentah (Anchovy)",TKPI_0985,,80,170.0,33.4,0.0,3.0,high_purine;contains_seafood
+"Ikan Teri, kering, tawar, mentah",TKPI_0986,,80,331.0,68.7,0.0,4.2,high_purine;contains_seafood
+"Ikan Teri, tepung, mentah",TKPI_0987,,80,347.0,48.8,19.6,6.4,high_purine;contains_seafood
+"Kerang, asap, mentah",TKPI_0988,,80,393.0,38.9,29.4,13.3,high_purine;contains_seafood
+"Kerang, dendeng, mentah",TKPI_0989,,80,357.0,41.1,25.6,10.0,high_sodium;high_purine;contains_seafood
+"Rebon, kering, mentah",TKPI_0990,,80,299.0,59.4,3.2,3.6,contains_seafood
+"Rebung laut, mentah",TKPI_0991,,80,320.0,7.2,63.3,4.2,contains_seafood
+Sardines dalam kaleng,TKPI_0992,,250,338.0,21.1,1.0,27.0,high_saturated_fat;contains_seafood
+"Teripang, dendeng, mentah",TKPI_0993,,80,462.0,39.1,3.5,32.4,high_sodium;high_saturated_fat;high_purine;contains_seafood
+"Udang kering, mentah",TKPI_0994,,80,278.0,62.6,2.2,4.1,high_sodium;high_purine;contains_seafood
+"Udang papay, mentah",TKPI_0995,,80,273.0,47.8,12.5,3.8,high_sodium;high_purine;contains_seafood
+Abon ikan,TKPI_0996,,80,435.0,27.2,36.1,20.2,high_sodium;high_saturated_fat;contains_seafood
+"Betok wadi, masakan (Climbing gouramy)",TKPI_0997,,80,145.0,16.3,4.1,7.0,contains_seafood
+"Bou ninahu ndamate, masakan",TKPI_0998,,80,79.0,6.3,1.1,1.0,contains_seafood
+"Bouiki ninahu nggaluku, masakan",TKPI_0999,,80,94.0,7.8,10.8,2.2,contains_seafood
+Cakalang asar (asap),TKPI_1000,,80,155.0,20.1,10.2,3.8,contains_seafood
+"Dendeng belut, goreng, masakan",TKPI_1001,,80,382.0,55.7,8.0,14.1,high_sodium;fried;contains_seafood
+"Dendeng mujahir, goreng, masakan",TKPI_1002,,80,598.0,74.3,9.2,26.9,high_sodium;high_saturated_fat;fried;contains_seafood
+Fillet o-fish,TKPI_1003,,80,270.0,12.3,19.3,15.9,high_sodium;contains_seafood
+"Gete kuah asam, masakan",TKPI_1004,,80,75.0,8.2,6.0,2.0,acidic;contains_seafood
+"Gulai asam keueung, masakan",TKPI_1005,,15,52.0,10.0,1.8,0.5,high_sugar;high_saturated_fat;acidic;contains_seafood
+"Gulai ikan, masakan",TKPI_1006,,15,106.0,16.5,2.5,3.3,high_sodium;high_sugar;high_saturated_fat;contains_seafood
+"Gulai ikan paya, masakan",TKPI_1007,,15,148.0,10.0,5.0,9.8,high_sodium;high_sugar;high_saturated_fat;contains_seafood
+"Gulai keumamah, masakan",TKPI_1008,,15,110.0,5.9,3.2,8.2,high_sugar;high_saturated_fat;contains_seafood
+"Gulai tiram, masakan",TKPI_1009,,15,132.0,9.0,7.8,7.2,high_sugar;high_saturated_fat;contains_seafood
+"Gurame asem manis, masakan",TKPI_1010,,80,192.0,12.7,12.7,10.1,acidic;contains_seafood
+"Ikan asar merah, masakan",TKPI_1011,,80,146.0,17.7,5.6,5.9,contains_seafood
+"Jambal goreng, masakan",TKPI_1012,,80,286.0,48.5,2.3,9.2,fried;contains_seafood
+"Jukku pallu kaloa, masakan",TKPI_1013,,80,15.0,15.2,8.8,4.3,high_sodium;contains_seafood
+"Kaholeo, masakan",TKPI_1014,,80,413.0,28.7,29.8,19.8,contains_seafood
+Lawara penjah,TKPI_1015,,80,207.0,7.4,9.6,15.4,high_sodium;contains_seafood
+"Model, masakan",TKPI_1016,,80,79.0,2.2,8.6,4.0,contains_seafood
+"Mujahir acar kuning, masakan",TKPI_1017,,80,330.0,17.8,12.1,23.4,high_saturated_fat;acidic;contains_seafood
+"Parede baleh, masakan",TKPI_1018,,80,87.0,10.5,5.5,2.5,high_sodium;contains_seafood
+"Pempek adaan, masakan",TKPI_1019,,80,162.0,4.9,27.8,3.0,high_sodium;contains_seafood
+"Pempek belida, masakan",TKPI_1020,,80,156.0,4.2,31.6,1.4,contains_seafood
+"Pempek kapal selam, masakan",TKPI_1021,,80,152.0,4.5,28.2,2.3,high_sodium;contains_seafood
+"Pempek kelesan, masakan",TKPI_1022,,80,211.0,12.3,26.6,6.1,contains_seafood
+"Pempek kulit, masakan",TKPI_1023,,80,243.0,5.2,39.1,7.3,high_sodium;high_saturated_fat;contains_seafood
+"Pempek telur, masakan",TKPI_1024,,80,156.0,4.7,28.3,2.7,high_sodium;contains_seafood;contains_egg
+"Pempek tenggiri, masakan",TKPI_1025,,80,173.0,7.2,33.4,1.2,contains_seafood
+"Pencok lele, masakan",TKPI_1026,,80,372.0,7.8,3.5,36.3,high_saturated_fat;contains_seafood
+Pinda,TKPI_1027,,80,107.0,15.9,0.4,0.6,high_sodium;contains_seafood
+"Pindang kenari, masakan",TKPI_1028,,80,124.0,9.5,0.0,9.6,contains_seafood
+"Saboko gurita, masakan",TKPI_1029,,80,87.0,15.7,2.6,1.5,contains_seafood
+"Saboko saltan, masakan",TKPI_1030,,80,113.0,17.1,3.0,3.6,contains_seafood
+"Saboko sardin, masakan",TKPI_1031,,80,110.0,12.9,4.9,4.3,contains_seafood
+Sate Bandeng,TKPI_1032,,80,283.0,12.1,20.9,16.8,high_sodium;contains_peanut;contains_seafood
+"Sepi, masakan",TKPI_1033,,80,88.0,7.9,10.6,1.6,high_sodium;contains_seafood
+"Tekwan, masakan",TKPI_1034,,80,53.0,1.9,9.4,0.9,contains_seafood
+"Teri belado, masakan",TKPI_1035,,80,365.0,23.7,17.5,22.3,high_saturated_fat;high_purine;contains_seafood
+"Tumis bandeng, masakan",TKPI_1036,,80,189.0,11.3,0.6,15.7,contains_seafood
+Tumis keumamah,TKPI_1037,,80,300.0,14.5,15.5,20.0,high_saturated_fat;contains_seafood
+"Telur ayam kampung, segar (Feral chicken, egg, fresh)",TKPI_1038,,80,174.0,10.8,1.2,14.0,contains_egg
+"Telur ayam ras, segar (Domestic chicken, egg, fresh)",TKPI_1039,,80,154.0,12.4,0.7,10.8,contains_egg
+"Telur ayam ras, bagian kuning, segar (Domestic chicken, egg, yolk, raw)",TKPI_1040,,80,355.0,16.3,0.7,31.9,high_saturated_fat;contains_egg
+"Telur aAyam ras, bagian putih, segar (Domestic chicken, egg, white, raw)",TKPI_1041,,80,50.0,10.8,0.8,0.0,contains_egg
+"Telur bebek alabio, segar (Duck, alabio, egg, fresh)",TKPI_1042,,80,187.0,11.8,3.0,14.2,contains_egg
+"Telur bebek, bagian kuning, segar (Duck, egg, yolk, fresh)",TKPI_1043,,80,386.0,17.0,0.8,35.0,high_saturated_fat;contains_egg
+"Telur bebek, bagian putih, segar (Duck, egg, white, fresh)",TKPI_1044,,80,54.0,11.0,0.8,0.0,contains_egg
+"Telur bebek tambak, segar (Domestic duck, egg, fresh)",TKPI_1045,,80,187.0,10.9,7.9,12.4,contains_egg
+"Telur burung maleo, segar (Maleo, bird, egg , fresh)",TKPI_1046,,80,436.0,26.5,0.4,36.3,high_saturated_fat;contains_egg
+"Telur penyu, segar (Turtle, egg)",TKPI_1047,,80,136.0,8.6,2.7,10.1,high_sodium;contains_egg
+"Telur burung puyuh, segar (Quail, egg, fress)",TKPI_1048,,80,116.0,10.7,1.6,7.0,contains_egg
+"Telur ayam, dadar, masakan",TKPI_1049,,80,251.0,16.3,1.4,19.4,contains_egg
+"Telur bebek, asin, mentah (Duck, egg, salted, raw)",TKPI_1050,,80,179.0,13.6,4.4,13.3,high_sodium;contains_egg
+"Telur bebek, dadar, masakan",TKPI_1051,,80,301.0,20.0,0.0,23.7,high_saturated_fat;contains_egg
+"Ikan, telur, asin, mentah (Roe, (fish egg), fresh)",TKPI_1052,,80,358.0,20.7,9.4,26.4,high_sodium;high_saturated_fat;contains_seafood;contains_egg
+"Bayau mi balu, masakan",TKPI_1053,,200,313.0,6.0,44.8,12.2,contains_egg
+"Cucuru bayau, masakan",TKPI_1054,,80,349.0,6.8,38.3,18.7,contains_egg
+"Kalio telur, masakan",TKPI_1055,,80,193.0,10.6,9.7,12.4,high_sodium;spicy;contains_egg
+"Kepala susu - krim, segar",TKPI_1056,,250,204.0,2.6,4.0,20.0,high_saturated_fat;contains_milk
+Susu ibu - ASI,TKPI_1057,,250,62.0,1.5,7.0,3.2,contains_milk
+"Susu kambing, segar",TKPI_1058,,250,64.0,4.3,6.6,2.3,contains_milk
+"Susu kerbau, segar",TKPI_1059,,250,160.0,6.3,7.1,12.0,contains_milk
+"Susu kuda, segar",TKPI_1060,,250,40.0,2.0,5.4,1.1,contains_milk
+"Susu sapi, segar",TKPI_1061,,250,61.0,3.2,4.3,3.5,contains_milk
+Es krim,TKPI_1062,,250,210.0,4.0,20.6,12.5,contains_milk
+Hangop,TKPI_1063,,100,65.0,10.0,3.5,1.0,contains_milk
+Keju,TKPI_1064,,100,326.0,22.8,13.1,20.3,high_sodium;high_saturated_fat;contains_milk
+Kwark (Quark),TKPI_1065,,100,242.0,19.0,3.0,17.0,contains_milk
+"Susu asam untuk bayi, bubuk",TKPI_1066,,250,418.0,19.0,65.5,9.0,acidic;contains_milk
+Susu bubuk,TKPI_1067,,250,513.0,24.6,36.2,30.0,high_saturated_fat;contains_milk
+Susu kental manis,TKPI_1068,,250,343.0,8.2,55.0,10.0,high_sugar;contains_milk
+Susu kental tak manis,TKPI_1069,,250,138.0,7.0,9.9,7.9,contains_milk
+"Susu skim, bubuk",TKPI_1070,,250,359.0,35.6,52.0,1.0,high_sodium;contains_milk
+"Susu skim, segar",TKPI_1071,,250,36.0,3.5,5.1,0.1,contains_milk
+"Yoghurt, segar",TKPI_1072,,100,52.0,3.3,4.0,2.5,contains_milk
+"Kelapa setengah tua, daging, segar (Coconut flesh, half mature, fresh)",TKPI_1073,,15,180.0,4.0,10.0,15.0,
+"Kelapa tua, daging, segar (Coconut, flesh, old, fresh)",TKPI_1074,,15,359.0,3.4,14.0,34.7,high_saturated_fat
+"Lemak babi  (lard) (pork, fat, lord)",TKPI_1075,,15,902.0,0.0,0.0,100.0,high_saturated_fat
+"Lemak babi (bacon) (pork, fat, bacon)",TKPI_1076,,15,626.0,9.1,1.1,65.0,high_saturated_fat
+"Lemak ikan (Fish, fat)",TKPI_1077,,15,372.0,12.0,14.4,29.4,high_saturated_fat;contains_seafood
+"Lemak kerbau (lemak sapi) (fat, buffalo)",TKPI_1078,,15,818.0,1.5,0.0,90.0,high_saturated_fat
+"Minyak hiu, hati (shark, fish, liver, oil)",TKPI_1079,,15,902.0,0.0,0.0,100.0,high_saturated_fat;high_purine
+"Minyak ikan (Fish, oil)",TKPI_1080,,15,902.0,0.0,0.0,100.0,high_saturated_fat;contains_seafood
+Minyak kacang tanah (Peanut oil),TKPI_1081,,15,902.0,0.0,0.0,100.0,high_saturated_fat;contains_peanut
+Minyak kedelai (Soybean oil),TKPI_1082,,15,883.0,0.0,0.0,99.9,high_saturated_fat
+Minyak kelapa (Coconut oil),TKPI_1083,,15,870.0,1.0,0.0,98.0,high_saturated_fat
+Minyak kelapa sawit (Palm oil),TKPI_1084,,15,884.0,0.0,0.0,100.0,high_saturated_fat
+Minyak wijen (Sesame oil),TKPI_1085,,15,881.0,0.2,0.0,99.7,high_saturated_fat
+Minyak Zaitun (Olive oil),TKPI_1086,,15,884.0,0.0,0.0,100.0,high_saturated_fat
+Margarin (Butter),TKPI_1087,,15,720.0,0.6,0.4,81.0,high_sodium;high_saturated_fat
+Mentega (Margarine),TKPI_1088,,15,742.0,0.5,1.4,81.6,high_sodium;high_saturated_fat;contains_milk
+Santan (dengan air) (Coconut milk mixed with water),TKPI_1089,,15,122.0,2.0,7.6,10.0,high_saturated_fat
+"Santan murni (Coconut milk, pured)",TKPI_1090,,15,324.0,4.2,5.6,34.3,high_saturated_fat
+"Coklat manis, batang (Chocolate, bar)",TKPI_1091,,100,527.0,2.0,62.7,29.8,high_saturated_fat
+"Coklat pahit,batang (Chocolate,dark, bar)",TKPI_1092,,100,615.0,5.5,29.2,42.6,high_saturated_fat
+"Coklat susu, batang (Chocolate, dairy milk, bar)",TKPI_1093,,250,565.0,9.0,53.6,35.0,high_saturated_fat;contains_milk
+"Coklat bubuk (Cacao, powder)",TKPI_1094,,100,311.0,8.0,48.9,4.0,
+"Gula aren (Sugar, palm)",TKPI_1095,,15,368.0,0.0,92.0,0.0,high_sugar
+Gula kelapa,TKPI_1096,,15,386.0,3.0,76.0,10.0,high_sugar
+Gula putih (Sugar cane),TKPI_1097,,15,394.0,0.0,94.0,0.0,high_sugar
+"Jam, selai (Jam)",TKPI_1098,,100,239.0,0.5,64.5,0.6,high_sugar
+"Kopi bubuk instant (Coffee, instant)",TKPI_1099,,250,129.0,12.3,35.0,0.5,acidic
+Madu (Honey),TKPI_1100,,100,294.0,0.3,79.5,0.0,high_sugar
+Markisa squash,TKPI_1101,,100,217.0,2.5,49.6,1.0,acidic
+"Markisa squash, BD (Squash, markisa)",TKPI_1102,,100,104.0,1.2,23.7,0.5,acidic
+Melase,TKPI_1103,,100,276.0,0.0,71.0,0.1,
+Sirup (syrup),TKPI_1104,,250,213.0,0.0,55.0,0.0,high_sugar
+"Sirup pirous (syrup, pirous)",TKPI_1105,,250,228.0,0.2,55.9,0.4,high_sugar
+"Teh hijau daun kering (Tea, leaf, green, dried)",TKPI_1106,,250,300.0,28.3,53.6,4.8,
+"Teh hitam daun kering (tea, leaf, black, dried)",TKPI_1107,,250,293.0,24.5,58.8,2.8,
+"Teh melati daun kering (Tea, jasmine, black, dried)",TKPI_1108,,250,299.0,24.1,59.0,3.5,
+"Asam arang coklat, segar",TKPI_1109,,15,130.0,0.5,30.9,1.1,acidic
+"Asam arang merah, segar (Mysore Gamboge, fresh)",TKPI_1110,,15,99.0,0.8,20.3,1.6,acidic
+"Asan kandis, kering (Mysore Gamboge, dry)",TKPI_1111,,15,261.0,0.9,63.3,1.6,
+"Asam kandis, segar (Mysore Gamboge, fresh)",TKPI_1112,,15,75.0,0.2,16.1,1.1,acidic
+"Asam masak pohon, segar (Tamarind, fresh)",TKPI_1113,,15,267.0,2.8,62.5,0.6,acidic
+"Asam payak, segar (Asam paya/ kelubi/ kuwai-kuwai)",TKPI_1114,,15,135.0,0.8,32.1,0.4,acidic
+"Bawang merah, segar (Shallot)",TKPI_1115,,15,46.0,1.5,9.2,0.3,
+"Bawang putih, segar (Garlic)",TKPI_1116,,15,112.0,4.5,23.1,0.2,
+"Boros kunci, segar (Rhizomes / Kaemper / Chinesedey)",TKPI_1117,,250,40.0,1.0,7.2,0.8,
+"Boros laja (lengkuas), segar (Rhizomes / Galanga)",TKPI_1118,,250,26.0,1.0,4.7,0.3,
+"Cabai gembor merah, segar (Chili papper)",TKPI_1119,,15,38.0,1.6,6.3,0.8,spicy
+"Cabai hijau, segar (Chili papper)",TKPI_1120,,15,26.0,0.7,5.2,0.3,spicy
+"Cabai merah, kering (Chili papper)",TKPI_1121,,15,367.0,15.9,61.8,6.2,spicy
+"Cabai merah, segar (Chili papper)",TKPI_1122,,15,36.0,1.0,7.3,0.3,spicy
+"Cabai rawit, segar (Chili papper)",TKPI_1123,,15,120.0,4.7,19.9,2.4,spicy
+"Cengkeh, kering (Cloves, dried)",TKPI_1124,,15,330.0,5.2,57.4,8.9,
+"Daun salam,  bubuk (Bay-leaf)",TKPI_1125,,15,301.0,14.2,49.0,10.9,
+"Jahe, segar (Ginger, root)",TKPI_1126,,15,51.0,1.5,10.1,1.0,
+Kemiri (Candle nut),TKPI_1127,,15,675.0,19.0,8.0,63.0,high_saturated_fat
+"Ketumbar, kering (Coriander, seed)",TKPI_1128,,15,418.0,14.1,54.2,16.1,
+Kluwek (Pucungmit),TKPI_1129,,15,310.0,10.0,13.5,24.0,high_saturated_fat
+"Kunyit, segar (Turmeric)",TKPI_1130,,15,69.0,2.0,9.1,2.7,
+"Merica, kering (Pepper)",TKPI_1131,,15,365.0,11.5,64.4,6.8,spicy
+"Pala, biji, kering (Nutmeg)",TKPI_1132,,15,518.0,7.5,40.1,36.4,high_saturated_fat
+Balichong (Tiny shrimp fermented),TKPI_1133,,15,152.0,13.2,22.9,0.8,
+Bekasam (Tiny shrimp fermented),TKPI_1134,,15,116.0,11.9,6.1,4.9,high_sodium;acidic
+Bekasang (Fermented fish),TKPI_1135,,15,78.0,11.4,3.6,2.0,high_sodium
+Cuka (vinegar),TKPI_1136,,15,21.0,0.1,5.0,0.1,acidic
+Kecap (Soyabean sauce),TKPI_1137,,15,71.0,5.7,9.0,1.3,high_sodium
+"Petis ikan (fish,fermented, paste (petis))",TKPI_1138,,15,165.0,20.0,20.8,0.2,contains_seafood
+"Petis udang kering (shrimp, fermented, dried (petis))",TKPI_1139,,15,345.0,23.8,59.3,1.4,high_sodium;high_purine;contains_seafood
+"Petis udang pasta (shrimp, fermented, paste (petis))",TKPI_1140,,15,220.0,15.0,38.0,0.9,high_sodium;high_purine;contains_seafood
+"Saos tomat (Tomato, sauce)",TKPI_1141,,15,110.0,2.0,24.5,0.4,high_sodium;acidic
+"Tempoya (durian, fermented)",TKPI_1142,,15,110.0,1.7,21.9,1.3,high_sodium
+"Terasi (Fish, fermented, paste (terasi))",TKPI_1143,,15,155.0,22.3,9.9,2.9,high_sodium;contains_seafood
+Terasi dobo,TKPI_1144,,15,191.0,33.1,6.6,3.6,high_sodium;contains_seafood
+Terasi merah,TKPI_1145,,15,174.0,30.0,5.6,3.5,high_sodium;contains_seafood
+"Kelapa muda, air, segar (Coconut, young,  water, fresh)",TKPI_1146,,250,17.0,0.2,3.8,0.1,

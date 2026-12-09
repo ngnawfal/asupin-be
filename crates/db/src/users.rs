@@ -165,6 +165,24 @@ pub async fn delete_account(pool: &PgPool, user_id: Uuid) -> Result<Vec<String>,
     Ok(keys)
 }
 
+/// Email domain reserved for generated guest accounts.
+pub const GUEST_EMAIL_DOMAIN: &str = "guest.asupin.id";
+
+/// Ids of guest accounts older than `hours`.
+pub async fn expired_guest_ids<'e>(
+    db: impl PgExecutor<'e>,
+    hours: i64,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    sqlx::query_scalar(
+        "SELECT id FROM users
+         WHERE lower(email) LIKE 'guest-%@' || $1 AND created_at < now() - make_interval(hours => $2::int)",
+    )
+    .bind(GUEST_EMAIL_DOMAIN)
+    .bind(hours)
+    .fetch_all(db)
+    .await
+}
+
 // ---- refresh tokens -------------------------------------------------------------------------
 
 pub async fn insert_refresh_token<'e>(

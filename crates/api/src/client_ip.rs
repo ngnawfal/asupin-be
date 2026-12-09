@@ -20,6 +20,18 @@ impl FromRequestParts<AppState> for ClientIp {
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
         if state.config.trust_proxy {
+            // Behind Cloudflare the visitor's address is in `CF-Connecting-IP`. It survives the
+            // Next.js rewrite proxy (which appends its own 127.0.0.1 to X-Forwarded-For), so it is
+            // checked first; otherwise every web visitor would share one rate-limit bucket.
+            if let Some(ip) = parts
+                .headers
+                .get("cf-connecting-ip")
+                .and_then(|v| v.to_str().ok())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                return Ok(ClientIp(ip.to_string()));
+            }
             if let Some(ip) = parts
                 .headers
                 .get("x-forwarded-for")

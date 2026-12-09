@@ -2373,3 +2373,41 @@ async fn register_account_first_then_onboarding(pool: PgPool) {
         .unwrap();
     assert_eq!(n, 1);
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn rate_limit_uses_the_cloudflare_visitor_ip_behind_the_web_proxy(pool: PgPool) {
+    let mut cfg = Config::for_tests();
+    cfg.trust_proxy = true;
+    cfg.auth_rate_limit_per_min = 2;
+    let c = Client::with_state(AppState::new(cfg, pool).await.unwrap());
+    // every request arrives through the Next.js proxy: same last X-Forwarded-For hop
+    let login = |visitor: &'static str| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/api/v1/auth/login")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-forwarded-for", format!("{visitor}, 127.0.0.1"))
+            .header("cf-connecting-ip", visitor)
+            .body(Body::from(
+                json!({"email": "nobody@x.co", "password": "salah123"}).to_string(),
+            ))
+            .unwrap()
+    };
+    assert_eq!(
+        c.raw(login("203.0.113.7")).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        c.raw(login("203.0.113.7")).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        c.raw(login("203.0.113.7")).await.0,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    // a different visitor behind the same proxy has its own bucket
+    assert_eq!(
+        c.raw(login("198.51.100.9")).await.0,
+        StatusCode::UNAUTHORIZED
+    );
+}

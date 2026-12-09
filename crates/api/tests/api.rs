@@ -596,15 +596,17 @@ async fn budget_search_applies_guard_budget_and_ranking(pool: PgPool) {
     assert!(items
         .iter()
         .all(|i| i["price_idr"].as_i64().unwrap() <= 20000));
-    // diversification: at most 2 menus per vendor (Warteg Bahari has 3 eligible)
+    // diversification: search returns at most 1 menu per vendor (Warteg Bahari has 3 eligible)
     assert_eq!(
         items
             .iter()
             .filter(|i| i["vendor_name"] == "Warteg Bahari")
             .count(),
-        2
+        1
     );
-    assert_eq!(items.len(), 4);
+    let vendors: std::collections::HashSet<_> =
+        items.iter().map(|i| i["vendor_name"].clone()).collect();
+    assert_eq!(vendors.len(), items.len(), "one menu per vendor");
     assert!(d["fallback"].is_null());
     let by = |id: Uuid| items.iter().find(|i| i["menu_id"] == id.to_string());
     let ayam = by(w.ayam).expect("high-protein clean menu is recommended");
@@ -620,7 +622,8 @@ async fn budget_search_applies_guard_budget_and_ranking(pool: PgPool) {
         .iter()
         .all(|i| (0.0..=1.0).contains(&i["score"].as_f64().unwrap())));
     let ranks: Vec<i64> = items.iter().map(|i| i["rank"].as_i64().unwrap()).collect();
-    assert_eq!(ranks, [1, 2, 3, 4]);
+    let expected: Vec<i64> = (1..=items.len() as i64).collect();
+    assert_eq!(ranks, expected);
     let scores: Vec<f64> = items.iter().map(|i| i["score"].as_f64().unwrap()).collect();
     assert!(
         scores.windows(2).all(|p| p[0] >= p[1]),
@@ -642,7 +645,8 @@ async fn budget_search_applies_guard_budget_and_ranking(pool: PgPool) {
             .unwrap();
     assert_eq!(n, 1);
 
-    // budget 14.000 removes the 16.000 menu: the spicy menu (GERD warning) and the unverified one remain
+    // budget 14.000 removes the 16.000 menu. Search keeps one menu per vendor, so Warteg Bahari
+    // shows either the spicy menu (GERD warning, penalised but not excluded) or the unverified one.
     let (_, v) = c
         .post(
             "/api/v1/recommendations/search",
@@ -651,26 +655,38 @@ async fn budget_search_applies_guard_budget_and_ranking(pool: PgPool) {
         )
         .await;
     let items = v["data"]["items"].as_array().unwrap();
-    let by = |id: Uuid| {
-        items
-            .iter()
-            .find(|i| i["menu_id"] == id.to_string())
-            .unwrap()
-    };
-    assert_eq!(
-        by(w.sambal_ayam)["medical_warnings"][0]["rule_key"],
-        "avoid_spicy"
-    );
-    assert_eq!(
-        by(w.sambal_ayam)["medical_safe"],
-        true,
-        "penalised, not excluded"
-    );
+    let bahari: Vec<_> = items
+        .iter()
+        .filter(|i| i["vendor_name"] == "Warteg Bahari")
+        .collect();
+    assert_eq!(bahari.len(), 1, "one menu per vendor");
+    let id = bahari[0]["menu_id"].as_str().unwrap();
+    if id == w.sambal_ayam.to_string() {
+        assert_eq!(bahari[0]["medical_warnings"][0]["rule_key"], "avoid_spicy");
+        assert_eq!(bahari[0]["medical_safe"], true, "penalised, not excluded");
+    } else {
+        assert_eq!(id, w.no_data.to_string());
+        assert!(bahari[0]["medical_safe"].is_null());
+    }
+
+    // budget 10.000 leaves only the unverified menu: it is never reported as safe
+    let (_, v) = c
+        .post(
+            "/api/v1/recommendations/search",
+            &tok,
+            json!({"budget_idr": 10000, "lat": A.0, "lng": A.1, "meal_slot": "Siang"}),
+        )
+        .await;
+    let items = v["data"]["items"].as_array().unwrap();
+    let nd = items
+        .iter()
+        .find(|i| i["menu_id"] == w.no_data.to_string())
+        .expect("the unverified 10k menu is offered");
     assert!(
-        by(w.no_data)["medical_safe"].is_null(),
+        nd["medical_safe"].is_null(),
         "unverified is never reported as safe"
     );
-    assert!(by(w.no_data)["tags"]
+    assert!(nd["tags"]
         .as_array()
         .unwrap()
         .iter()
@@ -691,7 +707,8 @@ async fn search_falls_back_to_wider_radius_then_budget_too_low(pool: PgPool) {
         )
         .await;
     assert_eq!(v["data"]["fallback"], "radius_expanded", "{v}");
-    assert_eq!(v["data"]["context"]["searched_radius_m"], 3000);
+    // one menu per vendor: only 2 vendors exist within 3 km (< 3 wanted), so it widens to 5 km
+    assert_eq!(v["data"]["context"]["searched_radius_m"], 5000);
     assert!(v["data"]["items"]
         .as_array()
         .unwrap()
@@ -803,7 +820,14 @@ async fn lokamakan_nearby_detail_and_filters(pool: PgPool) {
     let (_, v) = c
         .get(&format!("{url}&safe_only=true&max_price=15000"), &tok)
         .await;
-    assert_eq!(v["data"]["items"][0]["menu_count"], 1);
+    // the only menu <= 15k is spicy (GERD penalty 0.6 >= 0.5): safe_only drops it
+    assert_eq!(v["data"]["items"].as_array().unwrap().len(), 0, "{v}");
+    let (_, v) = c.get(&format!("{url}&safe_only=true"), &tok).await;
+    let kept = v["data"]["items"][0]["menu_count"].as_i64().unwrap();
+    assert!(
+        (1..3).contains(&kept),
+        "safe_only keeps only clean menus: {v}"
+    );
     // wider radius & pagination
     let (_, v) = c.get(&format!("{url}&radius_m=3000&limit=1"), &tok).await;
     assert_eq!(v["data"]["items"].as_array().unwrap().len(), 1);
@@ -1536,7 +1560,8 @@ async fn chat_only_returns_menus_from_the_filtered_candidates(pool: PgPool) {
     let rogue = Uuid::now_v7();
     let reply = json!({
         "reply": "Coba Nasi Ayam Bakar: tinggi protein dan aman buat maagmu.",
-        "menu_ids": [rogue.to_string(), w.pecel.to_string(), w.ayam.to_string()]
+        "menu_ids": [rogue.to_string(), w.pecel.to_string(), w.ayam.to_string(),
+                     w.sambal_ayam.to_string(), w.no_data.to_string()]
     })
     .to_string();
     let c = client_with_llm(pool, mock_llm(200, reply).await).await;
@@ -1545,7 +1570,7 @@ async fn chat_only_returns_menus_from_the_filtered_candidates(pool: PgPool) {
         .post(
             "/api/v1/ai/chat",
             &tok,
-            json!({"message": "yang berprotein dong", "lat": A.0, "lng": A.1, "budget_idr": 20000}),
+            json!({"message": "carikan makan dong", "lat": A.0, "lng": A.1, "budget_idr": 20000}),
         )
         .await;
     assert_eq!(st, StatusCode::OK, "{v}");
@@ -1553,11 +1578,23 @@ async fn chat_only_returns_menus_from_the_filtered_candidates(pool: PgPool) {
     assert_eq!(d["ai_used"], true);
     assert!(d["reply"].as_str().unwrap().contains("Ayam Bakar"));
     let items = d["items"].as_array().unwrap();
-    // the invented id and the allergen (peanut) menu never reach the user
-    assert_eq!(items.len(), 1, "{items:?}");
-    assert_eq!(items[0]["menu_id"], w.ayam.to_string());
-    assert_eq!(items[0]["rank"], 1);
-    assert_eq!(items[0]["medical_safe"], true);
+    // chat offers one menu per vendor; whatever the model names, only those candidates can come
+    // back: the invented id and the allergen (peanut) menu never reach the user
+    assert_eq!(d["candidates_count"], 2, "{d}");
+    assert!(!items.is_empty(), "{d}");
+    let allowed = [
+        w.ayam.to_string(),
+        w.sambal_ayam.to_string(),
+        w.no_data.to_string(),
+    ];
+    for (n, it) in items.iter().enumerate() {
+        let id = it["menu_id"].as_str().unwrap();
+        assert_ne!(id, rogue.to_string());
+        assert_ne!(id, w.pecel.to_string(), "peanut menu is excluded");
+        assert!(allowed.iter().any(|a| a == id), "unexpected menu {id}");
+        assert_eq!(it["rank"], n + 1, "ranks are renumbered 1..n");
+        assert_ne!(it["medical_safe"], false);
+    }
 
     // no location: general answer, no menus; half a location is invalid
     let (_, v) = c

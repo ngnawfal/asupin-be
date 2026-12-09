@@ -588,7 +588,7 @@
         "tags": [
           "auth"
         ],
-        "summary": "Register in one step: account + body profile + medical history (single DB transaction).",
+        "summary": "Register. Either account only (name, email, password; the profile follows through\n`/profile/nutri-setup`), or account + body profile + medical history in one transaction.",
         "operationId": "register",
         "requestBody": {
           "content": {
@@ -5730,17 +5730,19 @@
         "required": [
           "name",
           "email",
-          "password",
-          "birth_date",
-          "height_cm",
-          "weight_kg",
-          "gender",
-          "activity_level"
+          "password"
         ],
         "properties": {
           "activity_level": {
-            "$ref": "#/components/schemas/Activity",
-            "description": "Code from `/meta/register-options`."
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Activity",
+                "description": "Code from `/meta/register-options`."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "allergies": {
             "type": "array",
@@ -5752,9 +5754,12 @@
             ]
           },
           "birth_date": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "date",
-            "description": "`YYYY-MM-DD`",
+            "description": "`YYYY-MM-DD`. The body fields (`birth_date`, `height_cm`, `weight_kg`, `gender`,\n`activity_level`) are all-or-nothing: send none of them to create the account first and\nfill the profile later with `/profile/nutri-setup` (`nutrition_targets` is then `null`).",
             "example": "2005-03-14"
           },
           "email": {
@@ -5762,10 +5767,20 @@
             "example": "nawfal@example.com"
           },
           "gender": {
-            "$ref": "#/components/schemas/Gender"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Gender"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "height_cm": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double",
             "example": 170
           },
@@ -5795,7 +5810,10 @@
             "example": "rahasia123"
           },
           "weight_kg": {
-            "type": "number",
+            "type": [
+              "number",
+              "null"
+            ],
             "format": "double",
             "example": 65
           }

@@ -2,7 +2,10 @@
 
 use axum::extract::{Query, State};
 use chrono::{Datelike, Duration as ChronoDuration, NaiveDate};
-use domain::report::{advice, summarize, DayStat};
+use domain::{
+    report::{advice, summarize, DayStat},
+    wellbeing::{self, MoodDay},
+};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
@@ -51,6 +54,52 @@ pub struct WeeklyReport {
     pub consistency_score: i32,
     pub logged_days: u32,
     pub advice: Vec<String>,
+    /// Wellbeing score blending meal regularity, nutrition, budget and mood.
+    pub wellbeing: WellbeingDto,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct WellbeingComponents {
+    /// % of elapsed days with at least two meals logged.
+    pub regularity: i32,
+    pub nutrition: i32,
+    pub budget: i32,
+    /// `null` without mood check-ins this week.
+    pub mood: Option<i32>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct WellbeingDto {
+    /// 0–100; `null` when nothing was logged or checked in yet this week.
+    pub score: Option<i32>,
+    /// `seimbang` (≥ 75) | `cukup` (50–74) | `perlu_perhatian` (< 50).
+    pub level: Option<&'static str>,
+    pub components: WellbeingComponents,
+    /// Days with at least one mood check-in.
+    pub mood_logged_days: u32,
+    pub avg_mood: Option<f64>,
+    pub avg_stress: Option<f64>,
+    /// Up to 3 observations, worded as tendencies, never as causes.
+    pub insights: Vec<String>,
+}
+
+impl From<wellbeing::Wellbeing> for WellbeingDto {
+    fn from(w: wellbeing::Wellbeing) -> Self {
+        Self {
+            score: w.score,
+            level: w.level,
+            components: WellbeingComponents {
+                regularity: w.components.regularity,
+                nutrition: w.components.nutrition,
+                budget: w.components.budget,
+                mood: w.components.mood,
+            },
+            mood_logged_days: w.mood_logged_days,
+            avg_mood: w.avg_mood,
+            avg_stress: w.avg_stress,
+            insights: w.insights,
+        }
+    }
 }
 
 /// Weekly report: averages vs target, spending, consistency score and advice.
@@ -92,6 +141,24 @@ async fn weekly(
         f64::from(p.target_protein_g),
     );
     let weekly_budget = p.daily_budget_idr * 7;
+    let moods: Vec<MoodDay> = db::mood::daily_means(&state.db, user.id, week_start, week_end)
+        .await?
+        .into_iter()
+        .map(|m| MoodDay {
+            date: m.local_date,
+            mood: m.mood,
+            stress: m.stress,
+        })
+        .collect();
+    let well = wellbeing::compute(
+        week_start,
+        today,
+        &stats,
+        &moods,
+        f64::from(p.target_kcal),
+        f64::from(p.target_protein_g),
+        weekly_budget,
+    );
     ok(WeeklyReport {
         week_start,
         week_end,
@@ -118,5 +185,6 @@ async fn weekly(
         consistency_score: s.consistency_score.round() as i32,
         logged_days: s.logged_days,
         advice: advice(&s, f64::from(p.target_kcal), weekly_budget),
+        wellbeing: well.into(),
     })
 }

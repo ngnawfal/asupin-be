@@ -338,7 +338,11 @@ fn intent_rank_score(
             near + base_score * 0.15
         }
     };
-    let grab_bonus = if c.grab_merchant_id.is_some() { 0.08 } else { 0.0 };
+    let grab_bonus = if c.grab_merchant_id.is_some() {
+        0.08
+    } else {
+        0.0
+    };
     base + grab_bonus + (matches as f32) * 2.0
 }
 

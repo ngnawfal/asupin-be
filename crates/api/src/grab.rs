@@ -34,7 +34,11 @@ pub struct GrabClient {
 }
 
 impl GrabClient {
-    pub fn new(http: reqwest::Client, base_url: impl Into<String>, api_token: Option<String>) -> Self {
+    pub fn new(
+        http: reqwest::Client,
+        base_url: impl Into<String>,
+        api_token: Option<String>,
+    ) -> Self {
         let base_url = base_url.into().trim_end_matches('/').to_string();
         Self {
             http,
@@ -98,12 +102,7 @@ impl GrabClient {
     }
 
     /// `GET /v1/menu/{merchant_id}?lat=&lng=`
-    pub async fn menu(
-        &self,
-        merchant_id: &str,
-        lat: f64,
-        lng: f64,
-    ) -> Result<GrabMenu, GrabError> {
+    pub async fn menu(&self, merchant_id: &str, lat: f64, lng: f64) -> Result<GrabMenu, GrabError> {
         let url = format!("{}/v1/menu/{merchant_id}", self.base_url);
         let resp = self
             .apply_auth(
@@ -356,7 +355,10 @@ impl RemoteMapPlace {
         place.open_hours = self.open_hours.unwrap_or_else(default_hours);
         place.maps_url = self.maps_url;
         place.photo_url = self.photo_url;
-        place.rating = self.rating.map(|r| r as f32).filter(|r| *r > 0.0 && *r <= 5.0);
+        place.rating = self
+            .rating
+            .map(|r| r as f32)
+            .filter(|r| *r > 0.0 && *r <= 5.0);
         place.reviews_count = self
             .reviews_count
             .and_then(|n| i32::try_from(n).ok())

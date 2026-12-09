@@ -58,6 +58,26 @@ impl Drop for InFlight<'_> {
     }
 }
 
+/// Discovers each configured point once at startup and then daily (a no-op for fresh cells), so
+/// a demo area never makes its first visitor wait for the upstream sources.
+pub fn spawn_prewarm(state: &AppState) {
+    if !state.config.area_sync_enabled || state.config.prewarm_areas.is_empty() {
+        return;
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(Duration::from_secs(24 * 3600));
+        loop {
+            tick.tick().await;
+            for &(lat, lng) in &state.config.prewarm_areas {
+                ensure_area(&state, lat, lng, state.config.nearby_default_radius_m).await;
+                tracing::info!(lat, lng, "prewarm: area ready");
+                tokio::time::sleep(Duration::from_secs(5)).await;
+            }
+        }
+    });
+}
+
 /// Makes sure the area around `(lat, lng)` has been discovered from Google Maps (when sparse)
 /// AND enriched with nearby GrabFood merchants (merged into matching Google Maps venues so there
 /// are no duplicates, with real photos, menus, and prices).
@@ -255,10 +275,10 @@ pub async fn ensure_query(state: &AppState, lat: f64, lng: f64, radius_m: u32, r
     let fetch_r = radius_m.clamp(1_500, 5_000);
     let result = async {
         let queries = [q.as_str()];
-        let (gmaps_res, grab_res) = tokio::join!(
-            grab.maps_discover(lat, lng, fetch_r, &queries),
-            async { grab.search(lat, lng, &q, 0, 20).await.map(|d| d.items) },
-        );
+        let (gmaps_res, grab_res) =
+            tokio::join!(grab.maps_discover(lat, lng, fetch_r, &queries), async {
+                grab.search(lat, lng, &q, 0, 20).await.map(|d| d.items)
+            },);
         let places = gmaps_res.unwrap_or_default();
         let added_maps = store_places(state, &places, "google").await?;
         let grab_items = grab_res.unwrap_or_default();
@@ -422,7 +442,8 @@ async fn ingest_grab_merchants(
         let mut tx = state.db.begin().await?;
         for m in &nearby_grab {
             let expected_m = m.distance_km.map(|km| km * 1000.0);
-            let search_r = expected_m.map_or(f64::from(radius_m) + 1500.0, |d| (d + 2000.0).min(8000.0));
+            let search_r =
+                expected_m.map_or(f64::from(radius_m) + 1500.0, |d| (d + 2000.0).min(8000.0));
             if let Some(vid) = find_matching_vendor_for_grab(
                 &mut tx,
                 &m.id,
@@ -484,9 +505,8 @@ async fn ingest_grab_merchants(
                         let expected_m = m.distance_km.map(|km| km * 1000.0);
                         let matched_place = resolved_places.iter().find(|p| {
                             let d_user = haversine_m(user_lat, user_lng, p.lat, p.lng);
-                            let dist_ok = expected_m.is_none_or(|exp| {
-                                (d_user - exp).abs() <= (exp * 0.65).max(1800.0)
-                            });
+                            let dist_ok = expected_m
+                                .is_none_or(|exp| (d_user - exp).abs() <= (exp * 0.65).max(1800.0));
                             dist_ok
                                 && (names_match(&m.name, &p.name, 0.0)
                                     || (!m.chain_name.is_empty()

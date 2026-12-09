@@ -28,6 +28,7 @@ use db::users::{NewAccount, RegisterError};
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(register))
+        .routes(routes!(guest))
         .routes(routes!(login))
         .routes(routes!(google_login))
         .routes(routes!(refresh))
@@ -403,4 +404,99 @@ async fn logout(
     limit_auth(&state, &ip)?;
     db::users::revoke_refresh_token(&state.db, &tokens::hash(&req.refresh_token)).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Sample profile for guests: a student with GERD and a peanut allergy, so every Medical Guard
+/// behaviour is visible without filling in a form.
+const GUEST_CONDITIONS: [&str; 1] = ["gerd"];
+const GUEST_ALLERGIES: [&str; 1] = ["peanut"];
+/// How long a guest account lives before the cleanup job deletes it.
+pub const GUEST_TTL_HOURS: i64 = 24;
+
+/// One-tap guest session: a fresh account with a sample profile (GERD + peanut allergy), no email
+/// or password. Deleted automatically after 24 hours. Disabled unless `GUEST_ENABLED=true`.
+#[utoipa::path(
+    post, path = "/auth/guest", tag = "auth",
+    responses(
+        (status = 201, description = "Guest account created", body = ApiResponse<AuthData>),
+        (status = 404, description = "Guest access is disabled", body = crate::error::ErrorBody),
+        (status = 429, description = "Too many requests", body = crate::error::ErrorBody),
+    )
+)]
+async fn guest(State(state): State<AppState>, ip: ClientIp) -> ApiResultStatus<AuthData> {
+    if !state.config.guest_enabled {
+        return Err(AppError::NotFound("Akses tamu"));
+    }
+    limit_auth(&state, &ip)?;
+    let today = Utc::now().with_timezone(&DEFAULT_TZ).date_naive();
+    let (write, _) = build_profile_write(
+        170.0,
+        60.0,
+        NaiveDate::from_ymd_opt(2004, 6, 15).unwrap_or(today),
+        Gender::Male,
+        Activity::Moderate,
+        Goal::Maintain,
+        db::DEFAULT_DAILY_BUDGET_IDR,
+        None,
+        today,
+    )?;
+    let id = db::new_id();
+    let account = NewAccount {
+        id,
+        email: format!("guest-{}@{}", id.simple(), db::users::GUEST_EMAIL_DOMAIN),
+        password_hash: None,
+        google_sub: None,
+        display_name: Some("Tamu Asupin".to_string()),
+    };
+    let conditions: Vec<String> = GUEST_CONDITIONS.iter().map(|s| (*s).to_string()).collect();
+    let allergies: Vec<String> = GUEST_ALLERGIES.iter().map(|s| (*s).to_string()).collect();
+    match db::users::register(&state.db, &account, &write, &conditions, &allergies).await {
+        Ok(()) => {}
+        Err(RegisterError::EmailTaken) => {
+            return Err(AppError::Conflict("Coba lagi".into()));
+        }
+        Err(RegisterError::Db(e)) => return Err(e.into()),
+    }
+    let user = db::users::find_by_id(&state.db, id)
+        .await?
+        .ok_or(AppError::Unauthorized)?;
+    created(
+        session_for(
+            &state,
+            &user,
+            Some("Akun tamu: data dihapus otomatis dalam 24 jam.".into()),
+        )
+        .await?,
+    )
+}
+
+/// Deletes expired guest accounts (and their scan images) once an hour.
+pub fn spawn_guest_cleanup(state: &AppState) {
+    if !state.config.guest_enabled {
+        return;
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        let mut tick = tokio::time::interval(std::time::Duration::from_secs(3600));
+        loop {
+            tick.tick().await;
+            let ids = match db::users::expired_guest_ids(&state.db, GUEST_TTL_HOURS).await {
+                Ok(ids) => ids,
+                Err(e) => {
+                    tracing::warn!(error = %e, "guest cleanup: lookup failed");
+                    continue;
+                }
+            };
+            for id in ids {
+                match db::users::delete_account(&state.db, id).await {
+                    Ok(keys) => {
+                        if let Some(scanner) = state.scanner.as_ref() {
+                            scanner.delete_images(&keys).await;
+                        }
+                    }
+                    Err(e) => tracing::warn!(error = %e, %id, "guest cleanup: delete failed"),
+                }
+            }
+        }
+    });
 }

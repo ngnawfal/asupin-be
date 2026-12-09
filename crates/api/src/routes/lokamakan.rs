@@ -433,7 +433,9 @@ async fn nearby(
     items = items.into_iter().skip(offset).take(limit).collect();
     let next_cursor = (offset + limit < total).then(|| encode_cursor(offset + limit));
     let attribution = match (items_osm, items_grab) {
-        (true, true) => Some("Data peta © kontributor OpenStreetMap · Data menu & harga dari GrabFood."),
+        (true, true) => {
+            Some("Data peta © kontributor OpenStreetMap · Data menu & harga dari GrabFood.")
+        }
         (false, true) => Some(crate::grab::ATTRIBUTION),
         (true, false) => Some(crate::dto::OSM_ATTRIBUTION),
         (false, false) => None,

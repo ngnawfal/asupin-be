@@ -10,6 +10,7 @@ pub mod error;
 pub mod grab;
 pub mod guard;
 pub mod llm;
+pub mod push;
 pub mod ratelimit;
 pub mod response;
 pub mod routes;

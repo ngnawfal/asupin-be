@@ -29,6 +29,9 @@ async fn main() -> anyhow::Result<()> {
     let state = AppState::new(config, pool).await?;
     state.spawn_rule_refresh(Duration::from_secs(600));
     api::scan::spawn_retention(&state, 90);
+    api::routes::auth::spawn_guest_cleanup(&state);
+    api::coverage::spawn_prewarm(&state);
+    api::push::spawn_reminders(&state);
 
     let app = build_app(state);
     let listener = tokio::net::TcpListener::bind(&addr).await?;

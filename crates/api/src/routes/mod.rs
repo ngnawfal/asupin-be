@@ -16,9 +16,11 @@ pub mod lokamakan;
 pub mod meta;
 pub mod planner;
 pub mod profile;
+pub mod push;
 pub mod recommendations;
 pub mod reports;
 pub mod tracker;
+pub mod wellbeing;
 
 /// All `/api/v1` routes.
 pub fn v1() -> OpenApiRouter<AppState> {
@@ -36,4 +38,6 @@ pub fn v1() -> OpenApiRouter<AppState> {
         .merge(assistant::router())
         .merge(education::router())
         .merge(reports::router())
+        .merge(wellbeing::router())
+        .merge(push::router())
 }

@@ -46,6 +46,16 @@ pub struct Config {
     pub auth_rate_limit_per_min: u32,
     // --- automatic area discovery (grab.nawf.dev Maps discovery + OpenStreetMap fallback)
     pub area_sync_enabled: bool,
+    /// `POST /auth/guest`: one-tap demo accounts with a sample profile, deleted after 24 h.
+    pub guest_enabled: bool,
+    /// VAPID private key (base64url, 32 bytes) for Web Push meal reminders; push is off without it.
+    /// Generate once with `cargo run -p api --bin vapid_keygen` and keep it out of the repo.
+    pub vapid_private_key: Option<String>,
+    /// Contact URI sent with push requests (`mailto:` or `https:`).
+    pub vapid_subject: String,
+    /// `lat,lng` points discovered at startup and then daily, so a demo area is warm before the
+    /// first visitor (`PREWARM_AREAS="-7.0526,110.4354;-6.9825,110.4093"`).
+    pub prewarm_areas: Vec<(f64, f64)>,
     pub overpass_url: String,
     /// Discover an area only when fewer vendors than this are within the search radius.
     pub area_sync_min_vendors: i64,
@@ -103,6 +113,16 @@ fn list(key: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Parses `"lat,lng;lat,lng"`; malformed entries are skipped.
+pub fn parse_points(raw: &str) -> Vec<(f64, f64)> {
+    raw.split(';')
+        .filter_map(|p| {
+            let (a, b) = p.split_once(',')?;
+            Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
+        })
+        .collect()
+}
+
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         let app_env = var("APP_ENV").unwrap_or_else(|| "local".into());
@@ -131,6 +151,10 @@ impl Config {
             trust_proxy: parse("TRUST_PROXY", false)?,
             auth_rate_limit_per_min: parse("AUTH_RATE_LIMIT_PER_MIN", 10)?,
             area_sync_enabled: parse("AREA_SYNC_ENABLED", false)?,
+            guest_enabled: parse("GUEST_ENABLED", false)?,
+            vapid_private_key: var("VAPID_PRIVATE_KEY"),
+            vapid_subject: var("VAPID_SUBJECT").unwrap_or_else(|| "mailto:admin@asupin.id".into()),
+            prewarm_areas: parse_points(var("PREWARM_AREAS").as_deref().unwrap_or("")),
             overpass_url: var("OVERPASS_URL")
                 .unwrap_or_else(|| "https://overpass-api.de/api/interpreter,https://overpass.openstreetmap.fr/api/interpreter".into()),
             area_sync_min_vendors: parse("AREA_SYNC_MIN_VENDORS", 8)?,
@@ -206,6 +230,10 @@ impl Config {
             trust_proxy: false,
             auth_rate_limit_per_min: 10_000,
             area_sync_enabled: false,
+            guest_enabled: false,
+            vapid_private_key: None,
+            vapid_subject: "mailto:admin@asupin.id".into(),
+            prewarm_areas: Vec::new(),
             overpass_url: "https://overpass-api.de/api/interpreter,https://overpass.openstreetmap.fr/api/interpreter".into(),
             area_sync_min_vendors: 8,
             detector: DetectorKind::None,
@@ -242,6 +270,15 @@ mod tests {
         assert!(c.validate().is_err());
         c.enable_docs = false;
         assert!(c.validate().is_ok());
+    }
+
+    #[test]
+    fn parses_points_and_skips_garbage() {
+        assert_eq!(
+            parse_points("-7.05,110.43; -6.98 ,110.40;oops;1,"),
+            vec![(-7.05, 110.43), (-6.98, 110.40)]
+        );
+        assert!(parse_points("").is_empty());
     }
 
     #[test]

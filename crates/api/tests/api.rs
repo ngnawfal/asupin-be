@@ -1999,3 +1999,238 @@ async fn discovery_falls_back_to_the_next_overpass_mirror(pool: PgPool) {
     assert!(!v["data"]["items"].as_array().unwrap().is_empty(), "{v}");
     assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 1);
 }
+
+// ---- wellbeing, crisis protocol, guest access -------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn crisis_messages_get_the_safety_reply_even_when_the_model_is_down_or_off(pool: PgPool) {
+    // model failing
+    let c = client_with_llm(pool.clone(), mock_llm(500, "boom".into()).await).await;
+    let (tok, _, _) = c.register("crisis@x.co").await;
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "aku capek hidup, pengen bunuh diri"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let d = &v["data"];
+    assert_eq!(d["crisis"], true);
+    assert_eq!(d["ai_used"], false);
+    assert_eq!(d["items"].as_array().unwrap().len(), 0);
+    let reply = d["reply"].as_str().unwrap();
+    assert!(
+        reply.contains("119") && reply.contains("ekstensi 8"),
+        "{reply}"
+    );
+    assert!(reply.starts_with("Nawfal, "), "{reply}");
+
+    // assistant switched off entirely: still answered, never a 503
+    let off = Client::new(pool.clone()).await;
+    let (st, v) = off
+        .post("/api/v1/ai/chat", &tok, json!({"message": "i want to die"}))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["crisis"], true);
+
+    // an everyday idiom is not a crisis (here: the failing model answers 503)
+    let (st, v) = c
+        .post(
+            "/api/v1/ai/chat",
+            &tok,
+            json!({"message": "lapar setengah mati nih"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{v}");
+
+    // the turn is stored in the history like any other
+    let (_, h) = c.get("/api/v1/ai/chat/history", &tok).await;
+    assert!(h["data"].to_string().contains("ekstensi 8"));
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn mood_checkins_feed_the_weekly_wellbeing_score_and_stay_private(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("mood@x.co").await;
+    let (tok2, _, _) = c.register("mood2@x.co").await;
+
+    // validation
+    let (st, _) = c
+        .post("/api/v1/wellbeing/mood", &tok, json!({"mood": 6}))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
+    let (st, v) = c
+        .post(
+            "/api/v1/wellbeing/mood",
+            &tok,
+            json!({"mood": 4, "stress": 2, "note": "  lega habis ujian "}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert_eq!(v["data"]["note"], "lega habis ujian");
+    let id = v["data"]["id"].as_str().unwrap().to_string();
+
+    let (_, l) = c.get("/api/v1/wellbeing/mood?days=7", &tok).await;
+    assert_eq!(l["data"]["checkins"].as_array().unwrap().len(), 1);
+    assert_eq!(l["data"]["checked_in_today"], true);
+    assert_eq!(l["data"]["avg_mood"], 4.0);
+
+    // the weekly report now carries a wellbeing block that includes mood
+    let (_, r) = c.get("/api/v1/reports/weekly", &tok).await;
+    let w = &r["data"]["wellbeing"];
+    assert_eq!(w["mood_logged_days"], 1, "{w}");
+    assert_eq!(w["components"]["mood"], 75);
+    assert!(w["score"].is_number(), "{w}");
+
+    // another account sees nothing and cannot delete it
+    let (_, l2) = c.get("/api/v1/wellbeing/mood", &tok2).await;
+    assert_eq!(l2["data"]["checkins"].as_array().unwrap().len(), 0);
+    let (st, _) = c
+        .call(
+            Method::DELETE,
+            &format!("/api/v1/wellbeing/mood/{id}"),
+            Some(&tok2),
+            None,
+        )
+        .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+    let (st, _) = c
+        .call(
+            Method::DELETE,
+            &format!("/api/v1/wellbeing/mood/{id}"),
+            Some(&tok),
+            None,
+        )
+        .await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+
+    // a fresh user without any data has no score yet
+    let (_, r2) = c.get("/api/v1/reports/weekly", &tok2).await;
+    assert!(r2["data"]["wellbeing"]["score"].is_null());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn guest_access_is_opt_in_and_hands_out_the_sample_profile(pool: PgPool) {
+    let off = Client::new(pool.clone()).await;
+    let (st, _) = off
+        .call(Method::POST, "/api/v1/auth/guest", None, None)
+        .await;
+    assert_eq!(st, StatusCode::NOT_FOUND);
+
+    let mut cfg = Config::for_tests();
+    cfg.guest_enabled = true;
+    let c = Client::with_state(AppState::new(cfg, pool.clone()).await.unwrap());
+    let (st, v) = c.call(Method::POST, "/api/v1/auth/guest", None, None).await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    let tok = v["data"]["access_token"].as_str().unwrap().to_string();
+    assert!(v["data"]["notice"].as_str().unwrap().contains("24 jam"));
+    let (_, p) = c.get("/api/v1/profile", &tok).await;
+    assert_eq!(p["data"]["medical_conditions"], json!(["gerd"]));
+    assert_eq!(p["data"]["allergies"], json!(["peanut"]));
+
+    // each call is a separate account; password login is impossible for guests
+    let (_, v2) = c.call(Method::POST, "/api/v1/auth/guest", None, None).await;
+    assert_ne!(v["data"]["user"]["id"], v2["data"]["user"]["id"]);
+    let email = v["data"]["user"]["email"].as_str().unwrap().to_string();
+    let (st, _) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/login",
+            None,
+            Some(json!({"email": email, "password": "apapun12345"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNAUTHORIZED);
+
+    // cleanup picks up only guests older than the TTL
+    assert!(db::users::expired_guest_ids(&pool, 24)
+        .await
+        .unwrap()
+        .is_empty());
+    sqlx::query(
+        "UPDATE users SET created_at = now() - interval '30 hours' WHERE email LIKE 'guest-%'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    assert_eq!(
+        db::users::expired_guest_ids(&pool, 24).await.unwrap().len(),
+        2
+    );
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn push_subscription_lifecycle_and_vapid_key(pool: PgPool) {
+    // off: nothing to subscribe to
+    let off = Client::new(pool.clone()).await;
+    let (tok, _, _) = off.register("push@x.co").await;
+    let (st, _) = off.get("/api/v1/push/vapid-key", &tok).await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+
+    // on: public example key pair from the web-push docs
+    let mut cfg = Config::for_tests();
+    cfg.vapid_private_key = Some("RS0WdYWWo1HajXg3NZR1olzCf31i-ZBGDkFyCs7j1jw".into());
+    let c = Client::with_state(AppState::new(cfg, pool.clone()).await.unwrap());
+    let (st, v) = c.get("/api/v1/push/vapid-key", &tok).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let key = v["data"]["public_key"].as_str().unwrap();
+    assert!(key.starts_with('B') && key.len() > 80, "{key}"); // uncompressed P-256 point
+
+    let good = json!({
+        "endpoint": "https://push.example.com/send/abc123",
+        "keys": {
+            "p256dh": "BLn9b-VR0ca83knDNZ32dCHGyjJp-1riX9ZTN40MqV8K_LpQmLqxC_DoHvqvFXO_nGdAB4W9dogZb_sM-uV4JbY",
+            "auth": "_ordMnz7uTCmrpBTeUV4Bw"
+        }
+    });
+    let (st, _) = c.post("/api/v1/push/subscribe", &tok, good.clone()).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    // idempotent for the same endpoint
+    let (st, _) = c.post("/api/v1/push/subscribe", &tok, good.clone()).await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM push_subscriptions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+
+    // garbage keys and non-https endpoints are rejected
+    let bad = json!({"endpoint": "https://push.example.com/x", "keys": {"p256dh": "nope", "auth": "nope"}});
+    let (st, _) = c.post("/api/v1/push/subscribe", &tok, bad).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let http = json!({"endpoint": "http://push.example.com/x", "keys": good["keys"].clone()});
+    let (st, _) = c.post("/api/v1/push/subscribe", &tok, http).await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+
+    // a reminder inside the window is found only for subscribed users
+    let after = chrono::NaiveTime::from_hms_opt(11, 59, 0).unwrap();
+    let upto = chrono::NaiveTime::from_hms_opt(12, 0, 0).unwrap();
+    sqlx::query("INSERT INTO meal_reminders (id, user_id, slot, local_time, enabled) SELECT gen_random_uuid(), user_id, 'Siang', '12:00', true FROM push_subscriptions")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let due = db::push::due_reminders(&pool, after, upto).await.unwrap();
+    assert_eq!(due.len(), 1);
+    assert_eq!(due[0].1, "Siang");
+    assert!(db::push::due_reminders(&pool, upto, upto)
+        .await
+        .unwrap()
+        .is_empty());
+
+    // unsubscribe removes it and the reminder is no longer due
+    let (st, _) = c
+        .call(
+            Method::DELETE,
+            "/api/v1/push/subscribe",
+            Some(&tok),
+            Some(json!({"endpoint": "https://push.example.com/send/abc123"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::NO_CONTENT);
+    assert!(db::push::due_reminders(&pool, after, upto)
+        .await
+        .unwrap()
+        .is_empty());
+}

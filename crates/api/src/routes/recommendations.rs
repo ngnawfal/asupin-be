@@ -34,6 +34,11 @@ const CANDIDATE_LIMIT: i64 = 300;
 const MAX_PER_VENDOR: usize = 2;
 /// Verified menus are preferred over estimated ones with otherwise equal scores.
 const ESTIMATE_PENALTY: f32 = 0.10;
+/// A side dish or half portion ("nasi putih 1/2 porsi", 263 kcal, 4 g protein) must not outrank a
+/// real meal just because it is cheap and close. Skipped when the user asks for the cheapest.
+const SMALL_PORTION_PENALTY: f32 = 0.15;
+const SMALL_PORTION_KCAL: i32 = 300;
+const SMALL_PORTION_PROTEIN_G: f32 = 10.0;
 /// Closed vendors are only used when no open vendor matches; penalize them in scoring.
 const CLOSED_PENALTY: f32 = 0.25;
 
@@ -436,7 +441,15 @@ pub async fn run_search(
                         } else {
                             0.0
                         }
-                        + if is_open { 0.0 } else { CLOSED_PENALTY },
+                        + if is_open { 0.0 } else { CLOSED_PENALTY }
+                        + if !matches!(p.sort, SortIntent::Cheapest)
+                            && c.calories < SMALL_PORTION_KCAL
+                            && c.protein_g < SMALL_PORTION_PROTEIN_G
+                        {
+                            SMALL_PORTION_PENALTY
+                        } else {
+                            0.0
+                        },
                 },
                 needs,
                 p.budget_idr,

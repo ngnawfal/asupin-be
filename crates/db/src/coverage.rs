@@ -336,7 +336,9 @@ fn infer_dish_components(name: &str, fallback: Archetype) -> Vec<(&'static str, 
         comps.push(("Ayam goreng", 90.0));
     }
 
-    if has(&["sapi", "beef", "rendang", "empal", "semur", "daging", "iga", "steak"]) {
+    if has(&[
+        "sapi", "beef", "rendang", "empal", "semur", "daging", "iga", "steak",
+    ]) {
         comps.push(("Semur daging sapi", 80.0));
     }
     if has(&["lele"]) {
@@ -458,12 +460,11 @@ pub async fn find_matching_vendor_for_grab(
     search_radius_m: f64,
     expected_dist_m: Option<f64>,
 ) -> Result<Option<Uuid>, sqlx::Error> {
-    if let Some(id) = sqlx::query_scalar::<_, Uuid>(
-        "SELECT id FROM vendors WHERE grab_merchant_id = $1 LIMIT 1",
-    )
-    .bind(grab_merchant_id)
-    .fetch_optional(&mut *conn)
-    .await?
+    if let Some(id) =
+        sqlx::query_scalar::<_, Uuid>("SELECT id FROM vendors WHERE grab_merchant_id = $1 LIMIT 1")
+            .bind(grab_merchant_id)
+            .fetch_optional(&mut *conn)
+            .await?
     {
         return Ok(Some(id));
     }
@@ -544,12 +545,11 @@ pub async fn upsert_grab_merchant(
     g: &GrabVendorUpsert,
     foods: &FoodIndex,
 ) -> Result<GrabUpsertOutcome, sqlx::Error> {
-    let mut existing_id: Option<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM vendors WHERE grab_merchant_id = $1 LIMIT 1",
-    )
-    .bind(&g.grab_merchant_id)
-    .fetch_optional(&mut *conn)
-    .await?;
+    let mut existing_id: Option<Uuid> =
+        sqlx::query_scalar("SELECT id FROM vendors WHERE grab_merchant_id = $1 LIMIT 1")
+            .bind(&g.grab_merchant_id)
+            .fetch_optional(&mut *conn)
+            .await?;
 
     if existing_id.is_none() {
         let nearby: Vec<NearbyMatchRow> = sqlx::query_as(
@@ -649,7 +649,6 @@ async fn upsert_grab_dishes(
     foods: &FoodIndex,
     merged: bool,
 ) -> Result<usize, sqlx::Error> {
-
     // Upsert real GrabFood dishes (with real names, exact prices, and dish photos).
     let mut upserted_menus = 0usize;
     for dish in &g.dishes {
@@ -777,10 +776,7 @@ mod tests {
             normalize_vendor_name("Ayam Geprek Ploso - Dersalam"),
             "ayam geprek ploso"
         );
-        assert_eq!(
-            normalize_vendor_name("Warung Makan Bu Mul"),
-            "bu mul"
-        );
+        assert_eq!(normalize_vendor_name("Warung Makan Bu Mul"), "bu mul");
         assert!(names_match(
             "Ayam Geprek Ploso - Dersalam",
             "Ayam Geprek Ploso",
@@ -792,6 +788,10 @@ mod tests {
             200.0
         ));
         assert!(!names_match("Ayam Geprek Ploso", "Bakso Pak Hardi", 80.0));
-        assert!(!names_match("Ayam Geprek Ploso", "Ayam Geprek Ploso", 2500.0));
+        assert!(!names_match(
+            "Ayam Geprek Ploso",
+            "Ayam Geprek Ploso",
+            2500.0
+        ));
     }
 }

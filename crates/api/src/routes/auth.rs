@@ -48,16 +48,18 @@ pub struct RegisterRequest {
     #[validate(length(min = 8, max = 128, message = "minimal 8 karakter"))]
     #[schema(example = "rahasia123")]
     pub password: String,
-    /// `YYYY-MM-DD`
+    /// `YYYY-MM-DD`. The body fields (`birth_date`, `height_cm`, `weight_kg`, `gender`,
+    /// `activity_level`) are all-or-nothing: send none of them to create the account first and
+    /// fill the profile later with `/profile/nutri-setup` (`nutrition_targets` is then `null`).
     #[schema(example = "2005-03-14")]
-    pub birth_date: NaiveDate,
+    pub birth_date: Option<NaiveDate>,
     #[schema(example = 170)]
-    pub height_cm: f64,
+    pub height_cm: Option<f64>,
     #[schema(example = 65)]
-    pub weight_kg: f64,
-    pub gender: Gender,
+    pub weight_kg: Option<f64>,
+    pub gender: Option<Gender>,
     /// Code from `/meta/register-options`.
-    pub activity_level: Activity,
+    pub activity_level: Option<Activity>,
     #[serde(default)]
     #[schema(example = json!(["gerd"]))]
     pub medical_conditions: Vec<String>,
@@ -206,7 +208,8 @@ fn limit_auth(state: &AppState, ip: &ClientIp) -> Result<(), AppError> {
 
 // ---- handlers --------------------------------------------------------------------------------
 
-/// Register in one step: account + body profile + medical history (single DB transaction).
+/// Register. Either account only (name, email, password; the profile follows through
+/// `/profile/nutri-setup`), or account + body profile + medical history in one transaction.
 #[utoipa::path(
     post, path = "/auth/register", tag = "auth",
     request_body = RegisterRequest,
@@ -224,6 +227,46 @@ async fn register(
     limit_auth(&state, &ip)?;
     let conditions = dedup(req.medical_conditions.clone());
     let allergies = dedup(req.allergies.clone());
+
+    // Account-only sign-up: the profile comes later through onboarding (`/profile/nutri-setup`).
+    let body = (
+        req.birth_date,
+        req.height_cm,
+        req.weight_kg,
+        req.gender,
+        req.activity_level,
+    );
+    let profile_part = match body {
+        (None, None, None, None, None) => {
+            if !conditions.is_empty() || !allergies.is_empty() {
+                return Err(AppError::field(
+                    "medical_conditions",
+                    "isi bersama data tubuh, atau lewat /profile/nutri-setup",
+                ));
+            }
+            None
+        }
+        (Some(birth), Some(height), Some(weight), Some(gender), Some(activity)) => {
+            Some((birth, height, weight, gender, activity))
+        }
+        (birth, height, weight, gender, activity) => {
+            let missing = [
+                ("birth_date", birth.is_none()),
+                ("height_cm", height.is_none()),
+                ("weight_kg", weight.is_none()),
+                ("gender", gender.is_none()),
+                ("activity_level", activity.is_none()),
+            ];
+            return Err(AppError::fields(
+                missing
+                    .iter()
+                    .filter(|(_, m)| *m)
+                    .map(|(k, _)| (*k, "wajib diisi bersama data tubuh lainnya")),
+            )
+            .unwrap_or_else(|| AppError::field("birth_date", "data tubuh tidak lengkap")));
+        }
+    };
+
     let mut errs: Vec<(String, String)> = Vec::new();
     let bad_c = db::reference::unknown_conditions(&state.db, &conditions).await?;
     if !bad_c.is_empty() {
@@ -241,20 +284,24 @@ async fn register(
     }
 
     let today = Utc::now().with_timezone(&DEFAULT_TZ).date_naive();
-    let built = build_profile_write(
-        req.height_cm,
-        req.weight_kg,
-        req.birth_date,
-        req.gender,
-        req.activity_level,
-        Goal::Maintain,
-        db::DEFAULT_DAILY_BUDGET_IDR,
-        req.other_conditions_note
-            .clone()
-            .filter(|n| !n.trim().is_empty()),
-        today,
-    );
-    let (write, notice) = match built {
+    let built = profile_part
+        .map(|(birth, height, weight, gender, activity)| {
+            build_profile_write(
+                height,
+                weight,
+                birth,
+                gender,
+                activity,
+                Goal::Maintain,
+                db::DEFAULT_DAILY_BUDGET_IDR,
+                req.other_conditions_note
+                    .clone()
+                    .filter(|n| !n.trim().is_empty()),
+                today,
+            )
+        })
+        .transpose();
+    let built = match built {
         Ok(v) => v,
         Err(AppError::Validation(mut f)) => {
             f.extend(errs);
@@ -274,7 +321,14 @@ async fn register(
         google_sub: None,
         display_name: Some(req.name.trim().to_string()),
     };
-    match db::users::register(&state.db, &account, &write, &conditions, &allergies).await {
+    let (result, notice) = match &built {
+        Some((write, notice)) => (
+            db::users::register(&state.db, &account, write, &conditions, &allergies).await,
+            notice.clone(),
+        ),
+        None => (db::users::create_account(&state.db, &account).await, None),
+    };
+    match result {
         Ok(()) => {}
         Err(RegisterError::EmailTaken) => {
             return Err(AppError::Conflict("Email sudah terdaftar".into()));

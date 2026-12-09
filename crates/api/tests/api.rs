@@ -2301,3 +2301,75 @@ async fn push_subscription_lifecycle_and_vapid_key(pool: PgPool) {
         .unwrap()
         .is_empty());
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn register_account_first_then_onboarding(pool: PgPool) {
+    let c = Client::new(pool.clone()).await;
+    // step 1: account only
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/register",
+            None,
+            Some(json!({"name": "Rara", "email": "rara@x.co", "password": "rahasia123"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert!(v["data"]["nutrition_targets"].is_null(), "no profile yet");
+    let tok = v["data"]["access_token"].as_str().unwrap().to_string();
+
+    // medical data without a body profile is refused (it belongs to onboarding)
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/register",
+            None,
+            Some(json!({"name": "X", "email": "x@x.co", "password": "rahasia123", "allergies": ["peanut"]})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+
+    // half a body profile names exactly the missing fields
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/register",
+            None,
+            Some(
+                json!({"name": "Y", "email": "y@x.co", "password": "rahasia123", "height_cm": 170}),
+            ),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let f = &v["error"]["fields"];
+    assert!(
+        f["birth_date"].is_string() && f["gender"].is_string() && f["height_cm"].is_null(),
+        "{f}"
+    );
+
+    // step 2: onboarding fills the profile; targets appear
+    let (st, v) = c
+        .post(
+            "/api/v1/profile/nutri-setup",
+            &tok,
+            json!({"height_cm": 160, "weight_kg": 52, "birth_date": "2005-06-01", "gender": "female",
+                   "activity_level": "light", "medical_conditions": ["gerd"], "allergies": ["peanut"]}),
+        )
+        .await;
+    assert!(st.is_success(), "{v}");
+    let (_, p) = c.get("/api/v1/profile", &tok).await;
+    assert_eq!(p["data"]["medical_conditions"], json!(["gerd"]));
+    assert!(
+        p["data"]["nutrition_targets"]["target_kcal"]
+            .as_i64()
+            .unwrap()
+            > 0
+    );
+
+    // only the two valid sign-ups exist
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 1);
+}

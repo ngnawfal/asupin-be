@@ -201,7 +201,11 @@ pub fn assess_estimated_menu(
             rule_key: "estimate_allergy_check".into(),
             message: format!(
                 "Menu ini perkiraan. Pastikan ke penjual bahwa tidak mengandung {}.",
-                user.allergens.join(", ")
+                user.allergens
+                    .iter()
+                    .map(|a| allergen_label(a))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
             action: GuardAction::Warn,
         });
@@ -210,6 +214,17 @@ pub fn assess_estimated_menu(
         medical_safe: None,
         penalty: base.penalty,
         warnings,
+    }
+}
+
+/// Indonesian name of an allergen code for user-facing text; unknown codes are shown as stored.
+fn allergen_label(code: &str) -> &str {
+    match code {
+        "peanut" => "kacang",
+        "seafood" => "seafood",
+        "egg" => "telur",
+        "milk" => "susu",
+        other => other,
     }
 }
 
@@ -392,6 +407,7 @@ mod tests {
         let a = assess_estimated_menu(&rs, &user(&["gerd"], &["peanut"]), Some(&clean));
         assert_eq!(a.medical_safe, None);
         assert_eq!(a.warnings[0].rule_key, "estimate_allergy_check");
+        assert!(a.warnings[0].message.ends_with("tidak mengandung kacang."));
         // a tag conflict still excludes
         let a = assess_estimated_menu(
             &rs,

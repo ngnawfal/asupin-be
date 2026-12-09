@@ -51,3 +51,11 @@ Menambah field baru di response = aman (abaikan field tak dikenal). Mengubah/men
 
 ### Chat kosong (`/ai/chat`)
 Jika `items` kosong dan `has_location` true, lihat `empty_reason`: `no_vendors_nearby` (belum ada warung di data kami dalam radius itu) atau `budget_too_low`. `reply` sudah berisi kalimat siap tampil dan model AI tidak dipanggil, jadi tampilkan label "Dipilih oleh AI" hanya bila `items` tidak kosong dan `ai_used` true. `candidates_count` = jumlah menu yang lolos filter.
+
+## Digital wellbeing (sub-tema 3)
+
+- **Mood check-in:** `POST /wellbeing/mood` `{mood 1-5, stress? 1-5, note? <=200}`; `GET /wellbeing/mood?days=14` mengembalikan `checkins`, `avg_mood`, `checked_in_today` (sembunyikan ajakan check-in bila true); `DELETE /wellbeing/mood/{id}` untuk membatalkan.
+- **Skor wellbeing:** `GET /reports/weekly` kini memuat `wellbeing`: `score` (0-100 atau `null` bila belum ada data), `level` (`seimbang` | `cukup` | `perlu_perhatian`), `components` (keteraturan makan, gizi, budget, mood), `insights` (maks 3, berupa kecenderungan, tampilkan apa adanya). Skor adalah alat refleksi, bukan diagnosis.
+- **Protokol krisis di chat:** bila `crisis: true`, `reply` adalah pesan tetap dari server dengan layanan Healing119.id (Kemenkes: telepon 119 ekstensi 8, atau WhatsApp lewat healing119.id) dan 112. Model AI tidak dipanggil dan `items` kosong. Tampilkan sebagai kartu keselamatan, bukan bubble biasa, dan jangan tambah nomor lain.
+- **Akses tamu:** `POST /auth/guest` (tanpa body) membuat akun sementara 24 jam berprofil contoh (maag/GERD + alergi kacang). Aktif bila `GUEST_ENABLED=true`; 404 bila mati.
+- **Pengingat makan (Web Push):** `GET /push/vapid-key` -> `public_key` untuk `pushManager.subscribe`; `POST /push/subscribe` (kirim `subscription.toJSON()`), `DELETE /push/subscribe` `{endpoint}`, `POST /push/test`. Jam pengingat tetap di `PUT /profile/reminders`. Server mengirim hanya bila user belum mencatat makan dalam 90 menit terakhir. 503 bila `VAPID_PRIVATE_KEY` belum diset.

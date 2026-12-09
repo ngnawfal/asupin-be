@@ -2,7 +2,7 @@
 
 Dokumen untuk AI/developer berikutnya. **Jangan menulis kredensial di repo ini (repo publik).** Password SSH, kunci LLM, dan password Swagger ada di server (`/etc/asupin/asupin.env`) dan di pemilik proyek.
 
-Terakhir diperbarui: commit `e76ffcb` (main).
+Terakhir diperbarui: sesi persiapan lomba Techcomfest 2027 (Web App, sub-tema 3).
 
 ## 1. Ringkasan sistem
 
@@ -33,7 +33,15 @@ Terakhir diperbarui: commit `e76ffcb` (main).
 - `tools/importer`: `importer osm --lat --lng --radius` dan `importer csv --file x.csv` (kolom tidak peka huruf besar: name, latitude/longitude atau coordinates, kgmid/place_id/cid, link, main_category/categories, address, is_permanently_closed).
 - `/ai/chat`: bila ada lokasi tapi nol kandidat, model AI tidak dipanggil. Respons: `items: []`, `ai_used: false`, `empty_reason` (`no_vendors_nearby` | `budget_too_low`), `candidates_count`, `has_location`, teks jujur plus ide resep rumahan.
 
+### Fitur lomba (sub-tema 3, Smart Lifestyle & Digital Wellbeing)
+- **Protokol krisis** (`domain::crisis`, dipakai di `/ai/chat`): pesan berisi niat bunuh diri atau melukai diri dijawab dengan teks tetap + Healing119.id (119 ekstensi 8, diverifikasi dari situs Kemenkes) dan 112, tanpa memanggil model dan walau AI dimatikan; `ChatData.crisis = true`.
+- **Mood check-in** (`/wellbeing/mood`, tabel `mood_checkins`) dan **skor wellbeing mingguan** di `/reports/weekly` (`domain::wellbeing`: keteraturan makan 35, gizi 30, budget 15, mood 20; bobot dinormalkan tanpa mood; pengamatan berupa kecenderungan, bukan sebab).
+- **Akses tamu** `POST /auth/guest` (`GUEST_ENABLED`), akun sementara 24 jam berprofil GERD + alergi kacang, dibersihkan tiap jam.
+- **Prewarm area** `PREWARM_AREAS` saat start dan harian.
+- **Web Push pengingat makan** (`push.rs`, `/push/*`, tabel `push_subscriptions`, `VAPID_PRIVATE_KEY`): pengirim per menit, dilewati bila user baru mencatat makan (90 menit).
+
 ### Tes dan kualitas (hasil terakhir)
+Empat tes lama GAGAL di HEAD bersih `9f3ef61` (bukan akibat perubahan sesi ini; dibuktikan dengan worktree terpisah): `budget_search_applies_guard_budget_and_ranking`, `chat_only_returns_menus_from_the_filtered_candidates`, `lokamakan_nearby_detail_and_filters`, `search_falls_back_to_wider_radius_then_budget_too_low`. Penyebab belum diselidiki (asersi diversifikasi per warung dan sejenisnya setelah perubahan mesin rekomendasi). Tes baru sesi ini (krisis, mood, tamu, push) lolos. Catatan lama:
 `cargo test --workspace` dengan `DATABASE_URL`: api 28 integrasi + 17 unit, domain 49, vision 18, importer 2. `cargo clippy --workspace --all-targets -- -D warnings` dan `cargo fmt --all --check` bersih.
 
 ## 3. Temuan penting (baca sebelum bekerja)

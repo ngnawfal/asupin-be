@@ -436,6 +436,47 @@
         }
       }
     },
+    "/api/v1/auth/guest": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "One-tap guest session: a fresh account with a sample profile (GERD + peanut allergy), no email\nor password. Deleted automatically after 24 hours. Disabled unless `GUEST_ENABLED=true`.",
+        "operationId": "guest",
+        "responses": {
+          "201": {
+            "description": "Guest account created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AuthData"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Guest access is disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/login": {
       "post": {
         "tags": [
@@ -1436,6 +1477,164 @@
         ]
       }
     },
+    "/api/v1/push/subscribe": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Register this browser for meal reminder notifications.",
+        "operationId": "subscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubscribeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Subscribed"
+          },
+          "422": {
+            "description": "Invalid subscription",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Push is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Stop notifications on this browser.",
+        "operationId": "unsubscribe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UnsubscribeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Unsubscribed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/test": {
+      "post": {
+        "tags": [
+          "push"
+        ],
+        "summary": "Send a test notification to the signed-in user's devices.",
+        "operationId": "test_push",
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_TestPushData"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Push is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/push/vapid-key": {
+      "get": {
+        "tags": [
+          "push"
+        ],
+        "summary": "VAPID public key for subscribing the browser.",
+        "operationId": "vapid_key",
+        "responses": {
+          "200": {
+            "description": "Key",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_VapidKeyData"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Push is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/recommendations/search": {
       "post": {
         "tags": [
@@ -1805,6 +2004,132 @@
           }
         ]
       }
+    },
+    "/api/v1/wellbeing/mood": {
+      "get": {
+        "tags": [
+          "wellbeing"
+        ],
+        "summary": "Recent check-ins, newest first.",
+        "operationId": "list_checkins",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "description": "Window size in days ending today (1–90, default 14).",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Check-ins",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CheckinsData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "wellbeing"
+        ],
+        "summary": "Record how you feel right now (one tap: mood 1–5, optional stress and short note).",
+        "operationId": "create_checkin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Saved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_CheckinDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/wellbeing/mood/{id}": {
+      "delete": {
+        "tags": [
+          "wellbeing"
+        ],
+        "summary": "Delete one check-in.",
+        "operationId": "delete_checkin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Check-in id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Deleted"
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1955,6 +2280,7 @@
               "mode",
               "candidates_count",
               "has_location",
+              "crisis",
               "disclaimer"
             ],
             "properties": {
@@ -1966,6 +2292,10 @@
                 "type": "integer",
                 "description": "How many menus survived the filters (the AI only chooses among these).",
                 "minimum": 0
+              },
+              "crisis": {
+                "type": "boolean",
+                "description": "`true` when the message showed signs of crisis (self-harm, suicidal thoughts). The reply is a\nfixed supportive message with an official helpline; no model was called and `items` is empty.\nRender it as a safety card, not a normal bubble."
               },
               "disclaimer": {
                 "type": "string"
@@ -2029,6 +2359,102 @@
                 "items": {
                   "$ref": "#/components/schemas/ChatHistoryItem"
                 }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_CheckinDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "date",
+              "mood",
+              "created_at"
+            ],
+            "properties": {
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "mood": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stress": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_CheckinsData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "checkins",
+              "checked_in_today"
+            ],
+            "properties": {
+              "avg_mood": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double",
+                "description": "Mean mood over the returned window (1–5), `null` when empty."
+              },
+              "checked_in_today": {
+                "type": "boolean",
+                "description": "`true` once the user has checked in today (the app can hide its prompt)."
+              },
+              "checkins": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CheckinDto"
+                },
+                "description": "Newest first."
               }
             }
           },
@@ -2778,6 +3204,33 @@
           }
         }
       },
+      "ApiResponse_TestPushData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "sent"
+            ],
+            "properties": {
+              "sent": {
+                "type": "integer",
+                "description": "Devices that accepted the notification.",
+                "minimum": 0
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
       "ApiResponse_TipsData": {
         "type": "object",
         "required": [
@@ -2914,6 +3367,32 @@
                   "null"
                 ],
                 "format": "date-time"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_VapidKeyData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "public_key"
+            ],
+            "properties": {
+              "public_key": {
+                "type": "string",
+                "description": "Pass to `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`."
               }
             }
           },
@@ -3095,7 +3574,8 @@
               "weekly_budget_idr",
               "consistency_score",
               "logged_days",
-              "advice"
+              "advice",
+              "wellbeing"
             ],
             "properties": {
               "advice": {
@@ -3156,6 +3636,10 @@
               "weekly_budget_idr": {
                 "type": "integer",
                 "format": "int64"
+              },
+              "wellbeing": {
+                "$ref": "#/components/schemas/WellbeingDto",
+                "description": "Wellbeing score blending meal regularity, nutrition, budget and mood."
               }
             }
           },
@@ -3319,6 +3803,7 @@
           "mode",
           "candidates_count",
           "has_location",
+          "crisis",
           "disclaimer"
         ],
         "properties": {
@@ -3330,6 +3815,10 @@
             "type": "integer",
             "description": "How many menus survived the filters (the AI only chooses among these).",
             "minimum": 0
+          },
+          "crisis": {
+            "type": "boolean",
+            "description": "`true` when the message showed signs of crisis (self-harm, suicidal thoughts). The reply is a\nfixed supportive message with an official helpline; no model was called and `items` is empty.\nRender it as a safety card, not a normal bubble."
           },
           "disclaimer": {
             "type": "string"
@@ -3443,6 +3932,104 @@
           "message": {
             "type": "string",
             "example": "lagi capek banget hari ini, boleh curhat atau minta saran makan hangat?"
+          }
+        }
+      },
+      "CheckinDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "date",
+          "mood",
+          "created_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mood": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stress": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CheckinRequest": {
+        "type": "object",
+        "required": [
+          "mood"
+        ],
+        "properties": {
+          "mood": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1 (very low) to 5 (very good).",
+            "example": 4
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Free note, up to 200 characters."
+          },
+          "stress": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "1 (calm) to 5 (very stressed). Optional.",
+            "example": 2
+          }
+        }
+      },
+      "CheckinsData": {
+        "type": "object",
+        "required": [
+          "checkins",
+          "checked_in_today"
+        ],
+        "properties": {
+          "avg_mood": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Mean mood over the returned window (1–5), `null` when empty."
+          },
+          "checked_in_today": {
+            "type": "boolean",
+            "description": "`true` once the user has checked in today (the app can hide its prompt)."
+          },
+          "checkins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckinDto"
+            },
+            "description": "Newest first."
           }
         }
       },
@@ -5457,6 +6044,37 @@
           }
         }
       },
+      "SubscribeRequest": {
+        "type": "object",
+        "description": "The browser's `PushSubscription.toJSON()` object, sent as is.",
+        "required": [
+          "endpoint",
+          "keys"
+        ],
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "keys": {
+            "$ref": "#/components/schemas/SubscriptionKeys"
+          }
+        }
+      },
+      "SubscriptionKeys": {
+        "type": "object",
+        "required": [
+          "p256dh",
+          "auth"
+        ],
+        "properties": {
+          "auth": {
+            "type": "string"
+          },
+          "p256dh": {
+            "type": "string"
+          }
+        }
+      },
       "SummaryData": {
         "type": "object",
         "required": [
@@ -5621,6 +6239,19 @@
           }
         }
       },
+      "TestPushData": {
+        "type": "object",
+        "required": [
+          "sent"
+        ],
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "description": "Devices that accepted the notification.",
+            "minimum": 0
+          }
+        }
+      },
       "TipDto": {
         "type": "object",
         "required": [
@@ -5738,6 +6369,17 @@
           }
         }
       },
+      "UnsubscribeRequest": {
+        "type": "object",
+        "required": [
+          "endpoint"
+        ],
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          }
+        }
+      },
       "UserDto": {
         "type": "object",
         "required": [
@@ -5821,6 +6463,18 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "VapidKeyData": {
+        "type": "object",
+        "required": [
+          "public_key"
+        ],
+        "properties": {
+          "public_key": {
+            "type": "string",
+            "description": "Pass to `pushManager.subscribe({ userVisibleOnly: true, applicationServerKey })`."
           }
         }
       },
@@ -6135,7 +6789,8 @@
           "weekly_budget_idr",
           "consistency_score",
           "logged_days",
-          "advice"
+          "advice",
+          "wellbeing"
         ],
         "properties": {
           "advice": {
@@ -6196,6 +6851,96 @@
           "weekly_budget_idr": {
             "type": "integer",
             "format": "int64"
+          },
+          "wellbeing": {
+            "$ref": "#/components/schemas/WellbeingDto",
+            "description": "Wellbeing score blending meal regularity, nutrition, budget and mood."
+          }
+        }
+      },
+      "WellbeingComponents": {
+        "type": "object",
+        "required": [
+          "regularity",
+          "nutrition",
+          "budget"
+        ],
+        "properties": {
+          "budget": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "mood": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "`null` without mood check-ins this week."
+          },
+          "nutrition": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "regularity": {
+            "type": "integer",
+            "format": "int32",
+            "description": "% of elapsed days with at least two meals logged."
+          }
+        }
+      },
+      "WellbeingDto": {
+        "type": "object",
+        "required": [
+          "components",
+          "mood_logged_days",
+          "insights"
+        ],
+        "properties": {
+          "avg_mood": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "avg_stress": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "components": {
+            "$ref": "#/components/schemas/WellbeingComponents"
+          },
+          "insights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 3 observations, worded as tendencies, never as causes."
+          },
+          "level": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`seimbang` (≥ 75) | `cukup` (50–74) | `perlu_perhatian` (< 50)."
+          },
+          "mood_logged_days": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Days with at least one mood check-in.",
+            "minimum": 0
+          },
+          "score": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "0–100; `null` when nothing was logged or checked in yet this week."
           }
         }
       }

@@ -47,3 +47,8 @@ Restaurant catalogue, menu pricing, and place discovery are served by the separa
 ## Notes
 - This host runs `APP_ENV=dev`: Swagger UI (`/docs`) and `/openapi.json` are on, behind HTTP Basic Auth (`DOCS_BASIC_USER` / `DOCS_BASIC_PASSWORD` in `/etc/asupin/asupin.env`). With `APP_ENV=production` the server refuses to start while `ENABLE_DOCS=true`. The contract is also committed as `docs/openapi.json`.
 - The demo account (`demo@asupin.id`) exists on this deployment for frontend testing; delete it before real users arrive.
+
+## Wellbeing, guest access and push
+- `GUEST_ENABLED=true` enables `POST /auth/guest` (sample accounts, deleted after 24 h by an hourly job). Use for demos and judging.
+- `PREWARM_AREAS="-7.0526,110.4354;-6.9825,110.4093"` discovers those points at startup and daily so a demo area is warm.
+- Web Push: generate keys once with `cargo run -p api --bin vapid_keygen`, put `VAPID_PRIVATE_KEY` (and `VAPID_SUBJECT`) in `/etc/asupin/asupin.env` only; the public key is served at `GET /push/vapid-key`. Push is off while the private key is unset.

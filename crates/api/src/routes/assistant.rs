@@ -543,6 +543,10 @@ pub struct ChatData {
     /// How many menus survived the filters (the AI only chooses among these).
     pub candidates_count: usize,
     pub has_location: bool,
+    /// `true` when the message showed signs of crisis (self-harm, suicidal thoughts). The reply is a
+    /// fixed supportive message with an official helpline; no model was called and `items` is empty.
+    /// Render it as a safety card, not a normal bubble.
+    pub crisis: bool,
     pub disclaimer: &'static str,
 }
 
@@ -1067,6 +1071,26 @@ async fn chat(
     user: AuthUser,
     ValidatedJson(req): ValidatedJson<ChatRequest>,
 ) -> ApiResult<ChatData> {
+    // Safety first: before the AI-enabled check, the rate limit and any model call. Someone in
+    // distress always gets the same reviewed answer, even if the assistant is switched off.
+    if domain::crisis::detect(&req.message) {
+        let uctx = ctx::load_user_ctx(&state, user.id).await?;
+        let data = ChatData {
+            reply: domain::crisis::reply(uctx.display_name.as_deref()),
+            items: vec![],
+            suggested_replies: domain::crisis::suggested_replies(),
+            ai_used: false,
+            mode: "conversation",
+            empty_reason: None,
+            candidates_count: 0,
+            has_location: req.lat.is_some() && req.lng.is_some(),
+            crisis: true,
+            disclaimer: DISCLAIMER,
+        };
+        persist_chat_turn(&state, user.id, req.message.trim(), &data, None).await;
+        tracing::warn!(user_id = %user.id, "chat: crisis message answered with the safety reply");
+        return ok(data);
+    }
     let llm = llm(&state)?;
     rate_limit(&state, "chat", &user)?;
     let located = match (req.lat, req.lng) {
@@ -1294,6 +1318,7 @@ async fn chat(
                 empty_reason: empty_meta.as_ref().map(|(r, _, _)| *r),
                 candidates_count: candidates.len(),
                 has_location: located.is_some(),
+                crisis: false,
                 disclaimer: DISCLAIMER,
             };
             persist_chat_turn(
@@ -1318,6 +1343,7 @@ async fn chat(
                 mode: intent.as_str(),
                 empty_reason: None,
                 has_location: located.is_some(),
+                crisis: false,
                 disclaimer: DISCLAIMER,
             };
             persist_chat_turn(&state, user.id, req.message.trim(), &data, None).await;
@@ -1334,6 +1360,7 @@ async fn chat(
                 empty_reason: Some(reason),
                 candidates_count: 0,
                 has_location: true,
+                crisis: false,
                 disclaimer: DISCLAIMER,
             };
             persist_chat_turn(&state, user.id, req.message.trim(), &data, None).await;

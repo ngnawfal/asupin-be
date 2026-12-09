@@ -97,3 +97,14 @@ cargo run -p api --bin export_openapi > docs/openapi.json   # setelah mengubah D
 3. Aktifkan detektor makanan agar `/ai/food-scan` berfungsi, atau sembunyikan tab itu di FE.
 4. Perbaikan FE di bagian 5.
 5. Opsional: panel admin dan log permintaan kosong untuk memprioritaskan area impor.
+
+## 8. Lomba Techcomfest 2027 (Web Application), ringkasan untuk pelanjut
+
+- Sub-tema yang dipilih: **3, Smart Lifestyle & Digital Wellbeing (SDG 3)**. Bobot nilai: fungsionalitas 30, kesesuaian tema 25, UI/UX 25, video 20. Batas kumpul **18 Desember 2026 23.59 WIB** (link web yang di-hosting, video demo di Google Drive akses viewer, GitHub; BE dan FE terpisah harus dijadikan **monorepo**). Final luring di Polines 27 Januari 2027. Dilarang: template, website builder, unsur promosi/SARA, melanggar hukum. Ikon/logo/font disediakan peserta.
+- **Status deploy:** BE live di `asupinbe.nawf.dev` (build dari `main`), dengan `GUEST_ENABLED=true`, `PREWARM_AREAS` Polines dan Semarang, dan `VAPID_PRIVATE_KEY` (hanya di `/etc/asupin/asupin.env`). Cadangan binary sebelumnya: `/opt/asupin/bin/api.prev` (rollback: salin balik lalu `systemctl restart asupin-api`).
+- **Repo FE** (`Nareswara05/Asupin-NextJS`, privat): kerja di branch **`feat/sync-be-maps-coverage`** (push biasa, tanpa force; jangan menyentuh `main`/`tes-dev`/`shobri-fe`). Vercel `asupin.vercel.app` pernah menayangkan boilerplate Create Next App karena `main` belum berisi aplikasi: **pastikan yang di-deploy adalah branch yang benar** sebelum submit.
+- Fitur FE sesi ini: tombol "Pilihkan aku", mood check-in, skor wellbeing, Mode Tenang (napas 4-4-6), kartu krisis di chat, akses tamu, PWA + Web Push. Semua diverifikasi di browser terhadap API live.
+- **Belum dikerjakan:** monorepo, video demo, keputusan soal GrabFood (kode klien kini hanya memanggil `grab.nawf.dev`; repo layanan itu harus privat dan app harus tetap jalan penuh tanpanya), penggantian kredensial yang pernah tampil di chat, penghapusan akun demo, memperbaiki 4 tes lama yang gagal, penyelidikan mengapa FE di Vercel belum berisi app.
+- Jangan commit `session-*.md` (ekspor percakapan, berisi kredensial) atau `WhatsApp Image*`: sudah di `.gitignore`.
+- Skor wellbeing: hari yang belum selesai tidak dinilai (regularity/nutrition `null`), jam buka `24:00` kini dibaca benar, dan makanan di bawah 300 kkal dan 10 g protein dikenai penalti agar "nasi putih 1/2 porsi" tidak jadi rekomendasi teratas.
+

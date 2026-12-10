@@ -144,7 +144,7 @@ async fn test_push(State(state): State<AppState>, user: AuthUser) -> ApiResult<T
         user.id,
         "Asupin",
         "Notifikasi aktif. Pengingat makanmu akan muncul di sini.",
-        "/",
+        "/beranda",
     )
     .await;
     ok(TestPushData { sent })

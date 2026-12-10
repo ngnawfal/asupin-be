@@ -186,7 +186,7 @@ pub fn spawn_reminders(state: &AppState) {
                     continue;
                 }
                 let (title, body) = reminder_text(&slot);
-                let n = send_to_user(&state, user_id, title, body, "/").await;
+                let n = send_to_user(&state, user_id, title, body, "/beranda").await;
                 tracing::info!(%user_id, %slot, sent = n, "meal reminder");
             }
         }

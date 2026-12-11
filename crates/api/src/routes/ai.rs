@@ -2,11 +2,11 @@
 
 use std::time::Duration;
 
-use axum::extract::{DefaultBodyLimit, Multipart, Path, State};
+use axum::extract::{DefaultBodyLimit, Multipart, Path, Query, State};
 use chrono::{DateTime, Utc};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
-use utoipa::ToSchema;
+use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
 use validator::Validate;
@@ -17,7 +17,7 @@ use crate::{
     ctx,
     error::AppError,
     response::{created, ok, ApiResponse, ApiResult, ApiResultStatus},
-    scan::pipeline::{nutrition_for, ScanResult},
+    scan::pipeline::{food_choice, nutrition_for, FoodChoice, ScanResult},
     state::AppState,
     validation::ValidatedJson,
 };
@@ -27,6 +27,7 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(food_scan))
         .layer(DefaultBodyLimit::max(5 * 1024 * 1024 + 256 * 1024))
         .routes(routes!(confirm_scan))
+        .routes(routes!(search_foods))
 }
 
 #[derive(ToSchema)]
@@ -54,6 +55,49 @@ pub struct ConfirmRequest {
     #[validate(length(min = 1, max = 200, message = "1–200 karakter"))]
     pub title: Option<String>,
     pub eaten_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Debug, Deserialize, IntoParams)]
+pub struct FoodSearchQuery {
+    /// At least 2 characters.
+    pub q: String,
+    /// 1–20, default 8.
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FoodSearchData {
+    pub items: Vec<FoodChoice>,
+}
+
+/// Search the food table by name (plated dishes first) to correct a wrong scan detection. Each
+/// result carries nutrition per 100 g and the Medical Guard verdict for the signed-in user.
+#[utoipa::path(
+    get, path = "/foods/search", tag = "ai", security(("bearer" = [])),
+    params(FoodSearchQuery),
+    responses(
+        (status = 200, description = "Matches", body = ApiResponse<FoodSearchData>),
+        (status = 422, description = "Query too short", body = crate::error::ErrorBody),
+    )
+)]
+async fn search_foods(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Query(q): Query<FoodSearchQuery>,
+) -> ApiResult<FoodSearchData> {
+    let text = q.q.trim();
+    if text.chars().count() < 2 || text.chars().count() > 60 {
+        return Err(AppError::field("q", "2–60 karakter"));
+    }
+    let uctx = ctx::load_user_ctx(&state, user.id).await?;
+    let rules = state.rules();
+    let rows = db::scans::search_foods(&state.db, text, q.limit.unwrap_or(8).clamp(1, 20)).await?;
+    ok(FoodSearchData {
+        items: rows
+            .iter()
+            .map(|f| food_choice(&rules, &uctx.medical, f, None))
+            .collect(),
+    })
 }
 
 /// Detect foods in a photo and estimate portions, nutrition and Medical Guard warnings.

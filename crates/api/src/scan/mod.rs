@@ -167,7 +167,10 @@ impl Scanner {
         let labels: Vec<String> = dets
             .iter()
             .filter(|d| d.label != pipeline::PLATE_LABEL)
-            .map(|d| d.label.clone())
+            .flat_map(|d| {
+                std::iter::once(d.label.clone())
+                    .chain(d.alternatives.iter().map(|a| a.label.clone()))
+            })
             .collect();
         let foods: HashMap<String, db::scans::FoodItemRow> =
             db::scans::items_by_yolo_labels(&state.db, &labels)

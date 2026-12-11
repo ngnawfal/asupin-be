@@ -14,5 +14,5 @@ pub use detector::{load_labels, Detector, HttpDetector};
 pub use error::VisionError;
 pub use image_io::{sanitize, sniff_format, SanitizedImage};
 pub use portion::Portion;
-pub use postprocess::RawDetection;
+pub use postprocess::{Alternative, RawDetection};
 pub use preprocess::Letterbox;

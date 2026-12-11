@@ -8,6 +8,13 @@ pub const DEFAULT_IOU: f32 = 0.5;
 /// Default confidence threshold.
 pub const DEFAULT_CONF: f32 = 0.35;
 
+/// Another label the model considered for the same region (best first).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Alternative {
+    pub label: String,
+    pub confidence: f32,
+}
+
 /// A detection in original image pixels.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RawDetection {
@@ -16,6 +23,9 @@ pub struct RawDetection {
     pub confidence: f32,
     /// `[x1, y1, x2, y2]` in original image pixels.
     pub bbox: [f32; 4],
+    /// Runner-up labels; empty for detectors that do not provide them.
+    #[serde(default)]
+    pub alternatives: Vec<Alternative>,
 }
 
 /// Intersection over union of two `[x1,y1,x2,y2]` boxes.
@@ -99,6 +109,7 @@ pub fn decode_yolov8(
                 .unwrap_or_else(|| format!("class_{best}")),
             confidence: conf,
             bbox,
+            alternatives: Vec::new(),
         });
     }
     nms(cands, iou_threshold)

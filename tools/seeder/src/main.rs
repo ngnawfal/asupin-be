@@ -41,6 +41,17 @@ struct Args {
     /// Postgres URL; falls back to $DATABASE_URL (also read from .env).
     #[arg(long, env = "DATABASE_URL")]
     database_url: String,
+    /// Only (re)seed the food table: `food_items.csv`, `scan_dishes.csv` and the scan labels of
+    /// `tkpi_dish_labels.csv`. Leaves vendors, menus, tips and the demo account alone; use this
+    /// on a live database.
+    #[arg(long)]
+    only_foods: bool,
+}
+
+#[derive(Deserialize)]
+struct DishLabelRow {
+    name: String,
+    yolo_label: String,
 }
 
 #[derive(Deserialize)]
@@ -207,7 +218,35 @@ async fn main() -> Result<()> {
     let condition_codes = codes(&pool, "medical_conditions").await?;
     let goal_codes: HashSet<String> = GOALS.iter().map(|s| s.to_string()).collect();
 
-    let foods: Vec<FoodRow> = read_csv(&args.dir, "food_items.csv")?;
+    let mut foods: Vec<FoodRow> = read_csv(&args.dir, "food_items.csv")?;
+    // Scan vocabulary: TKPI plated dishes get a label, curated dishes are extra rows.
+    if args.dir.join("tkpi_dish_labels.csv").exists() {
+        let labels: HashMap<String, String> =
+            read_csv::<DishLabelRow>(&args.dir, "tkpi_dish_labels.csv")?
+                .into_iter()
+                .map(|r| (r.name.to_lowercase(), r.yolo_label))
+                .collect();
+        for f in foods
+            .iter_mut()
+            .filter(|f| f.yolo_label.as_deref().is_none_or(str::is_empty))
+        {
+            if let Some(l) = labels.get(&f.name.to_lowercase()) {
+                f.yolo_label = Some(l.clone());
+            }
+        }
+    }
+    if args.dir.join("scan_dishes.csv").exists() {
+        foods.extend(read_csv::<FoodRow>(&args.dir, "scan_dishes.csv")?);
+    }
+    let labels: Vec<&str> = foods
+        .iter()
+        .filter_map(|f| f.yolo_label.as_deref())
+        .filter(|l| !l.is_empty())
+        .collect();
+    let distinct: HashSet<&str> = labels.iter().copied().collect();
+    if distinct.len() != labels.len() {
+        bail!("yolo_label ganda di food_items.csv / scan_dishes.csv");
+    }
     let vendors: Vec<VendorRow> = read_csv(&args.dir, "vendors.csv")?;
     let menus: Vec<MenuRow> = read_csv(&args.dir, "menus.csv")?;
     let components: Vec<ComponentRow> = read_csv(&args.dir, "menu_components.csv")?;
@@ -221,6 +260,15 @@ async fn main() -> Result<()> {
 
     let mut tx = pool.begin().await?;
     let food_map = seed_food_items(&mut tx, &foods, &tag_codes).await?;
+    if args.only_foods {
+        tx.commit().await?;
+        println!(
+            "Seeder (--only-foods): {} makanan, {} berlabel scan",
+            foods.len(),
+            labels.len()
+        );
+        return Ok(());
+    }
     let vendor_map = seed_vendors(&mut tx, &vendors).await?;
     let seeded = seed_menus(
         &mut tx,

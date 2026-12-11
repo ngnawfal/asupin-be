@@ -1211,10 +1211,28 @@ impl Detector for FakeDetector {
             label: label.into(),
             confidence: conf,
             bbox: b,
+            alternatives: Vec::new(),
         };
         Ok(vec![
             det("plate", 0.95, [0.0, 0.0, w, h]),
-            det("nasi_putih", 0.9, [0.0, 0.0, w * 0.5, h * 0.5]), // 25 % of the plate -> besar
+            // 25 % of the plate -> besar; the runner-ups are the "Bukan ini?" choices
+            RawDetection {
+                alternatives: vec![
+                    vision::Alternative {
+                        label: "sambal".into(),
+                        confidence: 0.41,
+                    },
+                    vision::Alternative {
+                        label: "nasi_putih".into(),
+                        confidence: 0.4,
+                    },
+                    vision::Alternative {
+                        label: "tidak_ada_di_tabel".into(),
+                        confidence: 0.3,
+                    },
+                ],
+                ..det("nasi_putih", 0.9, [0.0, 0.0, w * 0.5, h * 0.5])
+            },
             det("sambal", 0.8, [w * 0.6, 0.0, w * 0.7, h * 0.1]), // 1 % -> kecil
             det("benda_aneh", 0.9, [0.0, 0.0, 5.0, 5.0]),
         ])
@@ -1283,6 +1301,14 @@ async fn food_scan_then_confirm_creates_a_log(pool: PgPool) {
     assert_eq!(items.len(), 2);
     assert_eq!(items[0]["portion"], "besar");
     assert_eq!(items[0]["estimated_grams"], 140.0);
+    // alternatives: the chosen label and labels missing from the table are dropped; Medical Guard
+    // is evaluated for the alternative too (spicy sambal vs this GERD user)
+    let alts = items[0]["alternatives"].as_array().unwrap();
+    assert_eq!(alts.len(), 1, "{alts:?}");
+    assert_eq!(alts[0]["name"], "Sambal");
+    assert_eq!(alts[0]["confidence"], 0.41);
+    assert_eq!(alts[0]["per_100g"]["calories"], 200);
+    assert_eq!(alts[0]["medical_warnings"][0]["rule_key"], "avoid_spicy");
     assert_eq!(items[1]["portion"], "kecil");
     // GERD user + spicy sambal -> warning, still "safe"
     assert_eq!(d["medical"]["safe"], true);
@@ -2808,4 +2834,50 @@ async fn deploy_requests_are_queued_for_the_updater(pool: PgPool) {
         .post("/api/v1/admin/deploy/branches", &admin, json!({}))
         .await;
     assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn food_search_finds_dishes_before_raw_ingredients_and_applies_guard(pool: PgPool) {
+    food(&pool, "Soto ayam", &["high_sodium"], Some("soto_ayam")).await;
+    food(&pool, "Ayam goreng", &["fried"], Some("ayam_goreng")).await;
+    food(&pool, "Ayam potong mentah", &[], None).await;
+    food(
+        &pool,
+        "Sambal terasi",
+        &["spicy", "contains_seafood"],
+        Some("sambal_terasi"),
+    )
+    .await;
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("search@x.co").await; // GERD + peanut
+
+    let (st, v) = c.get("/api/v1/foods/search?q=ayam", &tok).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let names: Vec<&str> = v["data"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|i| i["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names.len(), 3, "{names:?}");
+    assert_eq!(
+        names[2], "Ayam potong mentah",
+        "raw ingredients come last: {names:?}"
+    );
+    assert_eq!(
+        c.get("/api/v1/foods/search?q=a", &tok).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    let (_, v) = c.get("/api/v1/foods/search?q=sambal", &tok).await;
+    let item = &v["data"]["items"][0];
+    assert_eq!(item["name"], "Sambal terasi");
+    assert_eq!(item["per_100g"]["calories"], 200);
+    assert_eq!(item["medical_warnings"][0]["rule_key"], "avoid_spicy");
+    assert_eq!(
+        c.call(Method::GET, "/api/v1/foods/search?q=sambal", None, None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
 }

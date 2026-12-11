@@ -111,6 +111,11 @@ def _load_model() -> None:
     _food_labels = [str(x) for x in data["food_labels"].tolist()]
     _food_embs = data["food_embs"].astype(np.float32)
     _neg_embs = data["neg_embs"].astype(np.float32)
+    if "groups" in data:
+        # Visual-similarity groups of the curated dishes (see build_vocab.py).
+        for label, group in zip(_food_labels, data["groups"].tolist()):
+            if group:
+                VISUAL_GROUPS.setdefault(label, str(group))
 
 
 @app.on_event("startup")
@@ -172,6 +177,22 @@ def _sized_bbox(crop_name: str, bbox: list[float], w: int, h: int, label: str) -
     return [round(x1, 1), round(y1, 1), round(x2, 1), round(y2, 1)]
 
 
+N_ALTERNATIVES = int(os.environ.get("DETECTOR_ALTERNATIVES", "4"))
+
+
+def _alternatives(scores: np.ndarray, label: str, neg_margin: float) -> list[dict]:
+    """The best other labels for the same region, so the app can offer "Bukan ini?"."""
+    out: list[dict] = []
+    for idx in np.argsort(-scores):
+        alt = _food_labels[int(idx)]
+        if alt == label:
+            continue
+        out.append({"label": alt, "confidence": _sim_to_confidence(float(scores[idx]), neg_margin)})
+        if len(out) >= N_ALTERNATIVES:
+            break
+    return out
+
+
 def detect_image(img: Image.Image) -> list[dict]:
     assert _sess is not None and _food_embs is not None and _neg_embs is not None
     rgb = img.convert("RGB")
@@ -199,6 +220,9 @@ def detect_image(img: Image.Image) -> list[dict]:
     primary_label = _food_labels[primary_idx]
     accepted: dict[str, tuple[float, str, list[float]]] = {
         primary_label: (primary_sim, "center", [0.0, 0.0, float(w), float(h)])
+    }
+    alternatives: dict[str, list[dict]] = {
+        primary_label: _alternatives(global_scores, primary_label, primary_sim - full_best_neg)
     }
     accepted_groups: set[str] = set()
     if primary_label in VISUAL_GROUPS:
@@ -244,6 +268,7 @@ def detect_image(img: Image.Image) -> list[dict]:
         if grp and grp in accepted_groups and sim < primary_sim + 0.03:
             continue
         accepted[label] = (sim, crop_name, bbox)
+        alternatives[label] = _alternatives(crop_food, label, sim - crop_neg)
         if grp:
             accepted_groups.add(grp)
 
@@ -266,6 +291,7 @@ def detect_image(img: Image.Image) -> list[dict]:
                 "label": label,
                 "confidence": _sim_to_confidence(sim, sim - full_best_neg),
                 "bbox": _sized_bbox(crop_name, bbox, w, h, label),
+                "alternatives": alternatives.get(label, []),
             }
         )
     return detections

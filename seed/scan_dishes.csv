@@ -1,0 +1,166 @@
+name,tkpi_code,yolo_label,default_portion_g,kcal_per_100g,protein_per_100g,carbs_per_100g,fat_per_100g,tags
+Nasi goreng,,nasi_goreng,250,216,6.0,30.0,8.0,contains_egg;high_sodium;refined_carb
+Nasi uduk,,nasi_uduk,200,177,3.0,30.0,5.0,high_saturated_fat;refined_carb
+Nasi liwet,,nasi_liwet,250,178,3.5,32.0,4.0,high_saturated_fat;high_sodium;refined_carb
+Nasi kuning,,nasi_kuning,200,180,3.0,33.0,4.0,high_saturated_fat;refined_carb
+Nasi campur,,nasi_campur,350,213,8.0,25.0,9.0,contains_egg;contains_peanut;contains_seafood;fried;high_sodium;refined_carb;spicy
+Nasi Padang,,nasi_padang,400,226,9.0,25.0,10.0,high_purine;high_saturated_fat;high_sodium;refined_carb;spicy
+Bubur ayam,,bubur_ayam,300,99,4.0,14.0,3.0,contains_egg;high_sodium;refined_carb
+Lontong sayur,,lontong_sayur,350,118,3.0,13.0,6.0,contains_egg;high_saturated_fat;high_sodium;refined_carb;spicy
+Ketupat,,ketupat,120,100,2.0,22.0,0.4,refined_carb
+Nasi bakar,,nasi_bakar,200,198,6.0,30.0,6.0,high_sodium;refined_carb;spicy
+Nasi tim ayam,,nasi_tim_ayam,250,160,7.0,24.0,4.0,high_sodium;refined_carb
+Nasi ayam Hainan,,nasi_ayam_hainan,300,203,9.0,26.0,7.0,high_sodium;refined_carb
+Nasi kebuli,,nasi_kebuli,250,236,7.0,34.0,8.0,high_saturated_fat;high_sodium;refined_carb
+Nasi kucing,,nasi_kucing,100,156,4.0,26.0,4.0,contains_seafood;refined_carb;spicy
+Nasi timbel,,nasi_timbel,350,221,10.0,25.0,9.0,fried;high_sodium;refined_carb;spicy
+Nasi tutug oncom,,nasi_tutug_oncom,250,202,5.0,32.0,6.0,refined_carb;spicy
+Arem-arem,,arem_arem,70,144,3.0,24.0,4.0,refined_carb
+Bubur Manado tinutuan,,bubur_manado,300,65,2.0,12.0,1.0,refined_carb
+Gudeg Jogja komplit,,gudeg,300,177,6.0,18.0,9.0,contains_egg;high_saturated_fat;high_sodium;spicy
+Mie goreng,,mie_goreng,250,228,6.0,33.0,8.0,contains_egg;high_sodium;refined_carb
+Kwetiau goreng,,kwetiau_goreng,250,225,6.0,30.0,9.0,contains_egg;contains_seafood;high_sodium;refined_carb
+Kwetiau siram,,kwetiau_siram,300,170,7.0,22.0,6.0,contains_egg;contains_seafood;high_sodium;refined_carb
+Mie pangsit,,mie_pangsit,300,170,7.0,22.0,6.0,fried;high_sodium;refined_carb
+Mie Aceh,,mie_aceh,300,242,8.0,30.0,10.0,contains_seafood;high_saturated_fat;high_sodium;refined_carb;spicy
+Mie kocok Bandung,,mie_kocok,400,129,6.0,15.0,5.0,high_sodium;refined_carb
+Bihun kuah,,bihun_kuah,350,78,3.0,12.0,2.0,high_sodium;refined_carb
+Laksa,,laksa_betawi,400,157,5.0,14.0,9.0,contains_seafood;high_saturated_fat;high_sodium;refined_carb;spicy
+Mie rebus,,mie_rebus,350,137,5.0,18.0,5.0,contains_egg;high_sodium;refined_carb
+Soto mie Bogor,,soto_mie,400,112,5.0,14.0,4.0,high_sodium;refined_carb
+Spaghetti bolognese,,spaghetti,250,178,7.0,24.0,6.0,acidic;contains_milk;high_sodium;refined_carb
+Seblak,,seblak,250,164,5.0,18.0,8.0,contains_egg;contains_seafood;high_sodium;refined_carb;spicy
+Baso aci,,baso_aci,250,139,3.0,25.0,3.0,high_sodium;refined_carb;spicy
+Tekwan,,tekwan,300,57,4.0,8.0,1.0,contains_seafood;high_sodium;refined_carb
+Soto ayam,,soto_ayam,400,63,4.0,5.0,3.0,high_sodium
+Soto Betawi,,soto_betawi,400,117,5.0,4.0,9.0,contains_milk;high_purine;high_saturated_fat;high_sodium
+Coto Makassar,,coto_makassar,400,98,7.0,4.0,6.0,contains_peanut;high_purine;high_saturated_fat;high_sodium;spicy
+Soto Banjar,,soto_banjar,400,96,5.0,10.0,4.0,contains_egg;high_sodium;refined_carb
+Rawon,,rawon,400,110,6.0,8.0,6.0,high_purine;high_saturated_fat;high_sodium
+Sop buntut,,sop_buntut,500,108,6.0,3.0,8.0,high_purine;high_saturated_fat;high_sodium
+Sop ayam,,sop_ayam,350,50,4.0,4.0,2.0,high_sodium
+Sop konro,,sop_konro,500,111,9.0,3.0,7.0,high_purine;high_saturated_fat;high_sodium
+Garang asem,,garang_asem,300,98,6.0,5.0,6.0,acidic;high_sodium;spicy
+Pindang ikan,,pindang_ikan,300,84,8.0,4.0,4.0,acidic;contains_seafood;high_sodium;spicy
+Tongseng kambing,,tongseng,300,150,10.0,5.0,10.0,high_purine;high_saturated_fat;high_sodium;spicy
+Bakso Malang,,bakso_malang,400,121,6.0,13.0,5.0,fried;high_sodium;refined_carb
+Bakso urat,,bakso_urat,350,122,8.0,9.0,6.0,high_purine;high_sodium;refined_carb
+Rendang daging,,rendang,120,288,22.0,5.0,20.0,high_purine;high_saturated_fat;high_sodium;spicy
+Gulai ayam,,gulai_ayam,200,146,10.0,4.0,10.0,high_saturated_fat;high_sodium;spicy
+Gulai ikan,,gulai_ikan,250,124,10.0,3.0,8.0,contains_seafood;high_saturated_fat;high_sodium;spicy
+Gulai nangka,,gulai_nangka,150,98,2.0,9.0,6.0,high_saturated_fat;high_sodium;spicy
+Opor ayam,,opor_ayam,250,138,9.0,3.0,10.0,high_saturated_fat
+Kari ayam,,kari_ayam,250,137,9.0,5.0,9.0,high_saturated_fat;high_sodium;spicy
+Sambal goreng ati,,sambal_goreng_ati,100,184,13.0,6.0,12.0,high_purine;high_saturated_fat;high_sodium;spicy
+Sambal goreng kentang,,sambal_goreng_kentang,120,144,3.0,15.0,8.0,fried;refined_carb;spicy
+Dendeng balado,,dendeng_balado,70,350,30.0,8.0,22.0,fried;high_purine;high_sodium;spicy
+Empal gepuk,,empal_gepuk,80,279,28.0,8.0,15.0,fried;high_purine;high_saturated_fat;high_sodium
+Iga bakar,,iga_bakar,200,300,22.0,8.0,20.0,high_purine;high_saturated_fat;high_sodium
+Bebek goreng,,bebek_goreng,150,290,20.0,3.0,22.0,fried;high_saturated_fat;high_sodium
+Ayam penyet,,ayam_penyet,200,230,18.0,8.0,14.0,fried;high_sodium;spicy
+Ayam taliwang,,ayam_taliwang,150,230,22.0,4.0,14.0,acidic;contains_seafood;high_sodium;spicy
+Ayam kremes,,ayam_kremes,120,290,24.0,8.0,18.0,fried;high_saturated_fat;high_sodium
+Ayam pop,,ayam_pop,150,190,22.0,3.0,10.0,fried;high_sodium
+Ayam kecap,,ayam_kecap,150,198,17.0,10.0,10.0,high_sodium;high_sugar
+Fried chicken fast food,,fried_chicken_fastfood,120,290,20.0,12.0,18.0,fried;high_saturated_fat;high_sodium;refined_carb
+Nugget ayam,,nugget_ayam,60,260,14.0,15.0,16.0,fried;high_sodium;refined_carb
+Ayam katsu,,ayam_katsu,150,281,17.0,15.0,17.0,fried;high_sodium;refined_carb
+Steak daging sapi,,steak_sapi,200,243,22.0,5.0,15.0,high_purine;high_saturated_fat;high_sodium
+Ikan bakar,,ikan_bakar,200,150,22.0,2.0,6.0,contains_seafood;high_purine;high_sodium
+Ikan asin goreng,,ikan_asin,30,228,30.0,0.0,12.0,contains_seafood;fried;high_purine;high_sodium
+Teri kacang,,teri_kacang,25,353,22.0,10.0,25.0,contains_peanut;contains_seafood;fried;high_purine;high_sodium;spicy
+Pepes ikan,,pepes_ikan,120,134,17.0,3.0,6.0,contains_seafood;high_purine;spicy
+Pecel lele,,pecel_lele,250,192,16.0,5.0,12.0,contains_seafood;fried;high_sodium;spicy
+Gurame asam manis,,ikan_gurame_asam_manis,250,172,15.0,10.0,8.0,acidic;contains_seafood;fried;high_sugar
+Kepiting saus Padang,,kepiting_saus_padang,250,142,14.0,8.0,6.0,contains_egg;contains_seafood;high_purine;high_sodium;spicy
+Sate ayam,,sate_ayam,150,220,18.0,10.0,12.0,contains_peanut;high_sodium
+Sate kambing,,sate_kambing,150,212,20.0,6.0,12.0,contains_peanut;high_purine;high_saturated_fat;high_sodium
+Sate Padang,,sate_padang,150,193,14.0,14.0,9.0,high_purine;high_sodium;refined_carb;spicy
+Sate taichan,,sate_taichan,120,162,26.0,1.0,6.0,acidic;high_sodium;spicy
+Sate lilit,,sate_lilit,100,156,17.0,4.0,8.0,contains_seafood;spicy
+Sate maranggi,,sate_maranggi,150,238,22.0,6.0,14.0,high_purine;high_saturated_fat;high_sodium
+Gado-gado Jakarta,,gado_gado,300,156,6.0,15.0,8.0,contains_egg;contains_peanut;high_sodium
+Pecel sayur,,pecel_sayur,250,152,6.0,14.0,8.0,contains_peanut;high_sodium;spicy
+Karedok,,karedok,250,110,4.0,10.0,6.0,acidic;contains_peanut;contains_seafood;spicy
+Kupat tahu,,kupat_tahu,300,163,5.0,20.0,7.0,contains_peanut;fried;high_sodium;refined_carb
+Tahu gejrot,,tahu_gejrot,150,75,4.0,8.0,3.0,acidic;contains_peanut;fried;high_sodium;spicy
+Tahu tek,,tahu_tek,250,184,8.0,20.0,8.0,contains_peanut;contains_seafood;fried;refined_carb;spicy
+Lontong balap,,lontong_balap,300,137,5.0,18.0,5.0,contains_seafood;fried;high_sodium;refined_carb
+Urap sayur,,urap,150,98,3.0,8.0,6.0,contains_seafood;high_saturated_fat;spicy
+Capcay,,capcay,250,84,4.0,8.0,4.0,contains_seafood;high_sodium
+Tumis toge,,tumis_toge,120,76,4.0,6.0,4.0,high_sodium
+Tumis kacang panjang,,tumis_kacang_panjang,120,76,3.0,7.0,4.0,high_sodium
+Tumis sawi hijau,,tumis_sawi,120,60,2.0,4.0,4.0,high_sodium
+Tumis jamur,,tumis_jamur,120,85,3.0,7.0,5.0,high_sodium
+Oseng pare,,oseng_pare,120,76,2.0,8.0,4.0,high_sodium
+Sayur daun singkong,,sayur_daun_singkong,150,72,3.0,6.0,4.0,high_saturated_fat;high_sodium
+Lalapan,,lalapan,100,34,1.5,6.0,0.4,
+Acar timun,,acar_timun,50,37,0.6,8.0,0.3,acidic
+Rujak buah,,rujak_buah,200,69,1.0,14.0,1.0,acidic;contains_peanut;contains_seafood;high_sugar;spicy
+Asinan Betawi,,asinan_betawi,200,109,2.0,14.0,5.0,acidic;contains_peanut;high_sugar;spicy
+Salad sayur,,salad_sayur,150,107,2.0,9.0,7.0,acidic;contains_egg
+Salad buah,,salad_buah,150,132,1.5,18.0,6.0,acidic;contains_egg;contains_milk;high_sugar
+Sambal ijo,,sambal_ijo,30,92,1.5,8.0,6.0,spicy
+Sambal matah,,sambal_matah,30,108,1.0,8.0,8.0,acidic;spicy
+Sambal tomat,,sambal_tomat,30,64,1.0,6.0,4.0,acidic;spicy
+Telur asin,,telur_asin,60,173,13.0,1.0,13.0,contains_egg;high_sodium
+Telur orak-arik,,telur_orak_arik,100,152,10.0,1.0,12.0,contains_egg
+Telur gulung,,telur_gulung,50,140,7.0,10.0,8.0,contains_egg;fried;high_sodium
+Tempe mendoan,,tempe_mendoan,60,186,6.0,18.0,10.0,fried;refined_carb
+Tahu isi,,tahu_isi,50,166,5.0,14.0,10.0,fried;refined_carb
+Tahu crispy,,tahu_crispy,50,218,8.0,15.0,14.0,fried;refined_carb
+Singkong goreng,,singkong_goreng,100,256,1.5,40.0,10.0,fried;refined_carb
+Gorengan campur,,gorengan_campur,100,234,5.0,22.0,14.0,fried;high_sodium;refined_carb
+Pisang molen,,pisang_molen,60,254,3.0,38.0,10.0,fried;high_sugar;refined_carb
+Risoles,,risoles,60,207,5.0,22.0,11.0,contains_egg;contains_milk;fried;refined_carb
+Lumpia goreng,,lumpia_goreng,60,181,5.0,20.0,9.0,contains_seafood;fried;high_sodium;refined_carb
+Cireng,,cireng,50,241,2.0,38.0,9.0,fried;high_sodium;refined_carb;spicy
+Cakwe,,cakwe,50,296,7.0,40.0,12.0,fried;high_sodium;refined_carb
+Combro,,combro,50,201,2.0,28.0,9.0,fried;refined_carb;spicy
+Basreng,,basreng,50,302,10.0,25.0,18.0,contains_seafood;fried;high_sodium;spicy
+Rempeyek kacang,,rempeyek,20,412,12.0,28.0,28.0,contains_peanut;fried;high_sodium
+Kerak telor,,kerak_telor,100,256,9.0,28.0,12.0,contains_egg;contains_seafood;high_saturated_fat;high_sodium
+Martabak telur,,martabak_telur,150,242,9.0,20.0,14.0,contains_egg;fried;high_sodium;refined_carb
+Martabak manis,,martabak_manis,100,300,6.0,42.0,12.0,contains_egg;contains_milk;contains_peanut;high_sugar;refined_carb
+Kue pukis,,kue_pukis,50,249,6.0,36.0,9.0,contains_egg;contains_milk;high_sugar;refined_carb
+Serabi,,serabi,60,189,3.0,33.0,5.0,high_saturated_fat;high_sugar;refined_carb
+Dadar gulung,,dadar_gulung,50,206,3.0,35.0,6.0,contains_egg;high_saturated_fat;high_sugar;refined_carb
+Klepon,,klepon,80,212,2.0,42.0,4.0,high_saturated_fat;high_sugar;refined_carb
+Lemper,,lemper,60,189,4.0,32.0,5.0,high_saturated_fat;high_sodium;refined_carb
+Kue lapis,,kue_lapis,50,180,2.0,34.0,4.0,high_sugar;refined_carb
+Kue putu,,kue_putu,50,204,2.0,40.0,4.0,high_saturated_fat;high_sugar;refined_carb
+Nagasari,,nagasari,60,164,2.0,30.0,4.0,high_saturated_fat;high_sugar;refined_carb
+Bolu kukus,,bolu_kukus,50,284,5.0,48.0,8.0,contains_egg;contains_milk;high_sugar;refined_carb
+Brownies,,brownies,60,418,5.0,50.0,22.0,contains_egg;contains_milk;high_sugar;refined_carb
+Nastar,,nastar,20,465,5.0,55.0,25.0,contains_egg;contains_milk;high_sugar;refined_carb
+Bubur kacang hijau,,bubur_kacang_hijau,250,122,4.0,22.0,2.0,high_saturated_fat;high_sugar
+Bubur ketan hitam,,bubur_ketan_hitam,200,180,3.0,33.0,4.0,high_saturated_fat;high_sugar;refined_carb
+Bubur sumsum,,bubur_sumsum,200,133,1.5,25.0,3.0,high_saturated_fat;high_sugar;refined_carb
+Kolak pisang,,kolak_pisang,250,130,1.0,26.0,2.5,high_saturated_fat;high_sugar
+Wedang ronde,,wedang_ronde,250,94,1.0,18.0,2.0,contains_peanut;high_sugar
+Puding susu,,puding_susu,100,125,2.5,22.0,3.0,contains_egg;contains_milk;high_sugar
+Es campur,,es_campur,300,106,1.0,22.0,1.5,contains_milk;high_sugar
+Es cendol,,es_cendol,300,110,1.0,22.0,2.0,high_saturated_fat;high_sugar
+Es teler,,es_teler,300,111,1.0,20.0,3.0,contains_milk;high_saturated_fat;high_sugar
+Es kelapa muda,,es_kelapa_muda,250,41,0.5,9.0,0.3,high_sugar
+Es jeruk,,es_jeruk,250,41,0.3,10.0,0.0,acidic;high_sugar
+Kopi susu,,kopi_susu,200,56,1.5,9.0,1.5,contains_milk;high_sugar
+Boba milk tea,,bubble_tea,400,94,1.0,18.0,2.0,contains_milk;high_sugar
+Jus alpukat,,jus_alpukat,250,110,1.0,13.0,6.0,contains_milk;high_sugar
+Wedang jahe,,wedang_jahe,200,32,0.0,8.0,0.0,high_sugar
+Bakpao,,bakpao,100,225,7.0,38.0,5.0,high_sodium;refined_carb
+Dimsum,,dimsum,100,150,10.0,14.0,6.0,contains_seafood;high_sodium;refined_carb
+Siomay,,siomay,150,158,10.0,16.0,6.0,contains_peanut;contains_seafood;high_sodium;refined_carb
+Batagor,,batagor,150,202,12.0,16.0,10.0,contains_peanut;contains_seafood;fried;high_sodium;refined_carb
+Pempek kapal selam,,pempek,120,193,9.0,28.0,5.0,acidic;contains_egg;contains_seafood;fried;high_sodium;refined_carb
+Otak-otak,,otak_otak,100,142,10.0,12.0,6.0,contains_egg;contains_peanut;contains_seafood;high_sodium;spicy
+Sosis bakar,,sosis_bakar,60,218,10.0,4.0,18.0,high_saturated_fat;high_sodium
+Cilok,,cilok,100,154,4.0,30.0,2.0,contains_peanut;high_sodium;refined_carb;spicy
+Kentang goreng,,kentang_goreng,100,297,3.5,37.0,15.0,fried;high_sodium;refined_carb
+Burger,,burger,200,256,13.0,24.0,12.0,contains_egg;contains_milk;high_saturated_fat;high_sodium;refined_carb
+Pizza,,pizza,120,266,11.0,33.0,10.0,acidic;contains_milk;high_sodium;refined_carb
+Sandwich,,sandwich,150,204,9.0,24.0,8.0,contains_egg;contains_milk;high_sodium;refined_carb
+Hotdog,,hotdog,130,244,10.0,24.0,12.0,contains_egg;contains_milk;high_saturated_fat;high_sodium;refined_carb
+Kebab,,kebab_turki,180,205,11.0,20.0,9.0,contains_milk;high_sodium;refined_carb;spicy
+Roti bakar,,roti_bakar,100,286,7.0,42.0,10.0,contains_milk;high_sugar;refined_carb
+Donat,,donat,60,344,5.0,45.0,16.0,contains_egg;contains_milk;fried;high_sugar;refined_carb

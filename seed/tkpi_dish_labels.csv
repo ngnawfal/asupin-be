@@ -1,0 +1,26 @@
+name,yolo_label
+Bubur nasi,tkpi_bubur_nasi
+Lontong,tkpi_lontong
+Ketoprak,tkpi_ketoprak
+Kue lumpur,tkpi_kue_lumpur
+Kue putu cangkir,tkpi_kue_putu_cangkir
+Martabak india,tkpi_martabak_india
+Martabak mesir,tkpi_martabak_mesir
+Mie ayam,tkpi_mie_ayam
+Mie bakso,tkpi_mie_bakso
+Nasi gurih,tkpi_nasi_gurih
+Nasi rames,tkpi_nasi_rames
+Onde-onde,tkpi_onde_onde
+Bubur sagu,tkpi_bubur_sagu
+Kue putu singkong,tkpi_kue_putu_singkong
+Gado-gado,tkpi_gado_gado
+"Gudeg, sayur",tkpi_gudeg_sayur
+Rujak cingur,tkpi_rujak_cingur
+Rujak aceh,tkpi_rujak_aceh
+"Rawon, masakan",tkpi_rawon_masakan
+"Pempek adaan, masakan",tkpi_pempek_adaan_masakan
+"Pempek kapal selam, masakan",tkpi_pempek_kapal_selam_masakan
+"Pempek kelesan, masakan",tkpi_pempek_kelesan_masakan
+"Pempek telur, masakan",tkpi_pempek_telur_masakan
+"Tekwan, masakan",tkpi_tekwan_masakan
+Es krim,tkpi_es_krim

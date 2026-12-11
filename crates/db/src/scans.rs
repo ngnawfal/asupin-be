@@ -156,6 +156,29 @@ pub async fn items_by_ids<'e>(
     .await
 }
 
+/// Foods whose name contains `q` or is close to it, plated dishes before raw ingredients, for the
+/// "wrong detection? search" box.
+pub async fn search_foods<'e>(
+    db: impl PgExecutor<'e>,
+    q: &str,
+    limit: i64,
+) -> Result<Vec<FoodItemRow>, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "{ITEM_SELECT}
+         WHERE strpos(lower(fi.name), lower($1)) > 0 OR similarity(lower(fi.name), lower($1)) >= 0.3
+         GROUP BY fi.id
+         ORDER BY (fi.yolo_label IS NOT NULL) DESC,
+                  (lower(fi.name) ~ 'mentah|raw|segar|kering|bubuk|tepung') ASC,
+                  (strpos(lower(fi.name), lower($1)) = 1) DESC,
+                  similarity(lower(fi.name), lower($1)) DESC, length(fi.name), fi.name
+         LIMIT $2"
+    ))
+    .bind(q)
+    .bind(limit)
+    .fetch_all(db)
+    .await
+}
+
 /// Best food item for a (model-supplied) name: a table entry containing the name ("sambal" →
 /// "Sambal terasi", shortest first) or else the closest by pg_trgm similarity ≥ `min_similarity`.
 pub async fn find_food_by_name<'e>(

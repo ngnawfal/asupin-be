@@ -16,6 +16,53 @@ pub const PLATE_LABEL: &str = "plate";
 /// Below this confidence an item is flagged `low_confidence`.
 pub const LOW_CONFIDENCE: f32 = 0.5;
 
+/// A food the user can pick instead of (or search for next to) a detection: nutrition per 100 g,
+/// a typical portion and the Medical Guard verdict for this user.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct FoodChoice {
+    pub item_id: Uuid,
+    pub name: String,
+    /// Model confidence for scan alternatives; absent for search results.
+    pub confidence: Option<f32>,
+    pub default_portion_g: f32,
+    pub per_100g: NutritionDto,
+    /// `null` = unverified.
+    pub medical_safe: Option<bool>,
+    pub medical_warnings: Vec<WarningDto>,
+}
+
+/// Medical Guard verdict for one food table entry.
+fn assess_food(
+    rules: &RuleSet,
+    user: &UserMedical,
+    food: &FoodItemRow,
+) -> domain::medical::MenuAssessment {
+    let tags: HashSet<String> = food.tags.iter().cloned().collect();
+    let mut a = assess_menu(rules, user, Some(&tags));
+    if !user.avoid_foods.is_empty() {
+        a = apply_avoid_foods(a, user, &food_haystack([food.name.as_str()]));
+    }
+    a
+}
+
+pub fn food_choice(
+    rules: &RuleSet,
+    user: &UserMedical,
+    food: &FoodItemRow,
+    confidence: Option<f32>,
+) -> FoodChoice {
+    let a = assess_food(rules, user, food);
+    FoodChoice {
+        item_id: food.id,
+        name: food.name.clone(),
+        confidence,
+        default_portion_g: food.default_portion_g,
+        per_100g: nutrition_for(food, 100.0),
+        medical_safe: a.medical_safe,
+        medical_warnings: crate::dto::warnings(&a),
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct ScanItem {
     pub item_id: Uuid,
@@ -33,6 +80,9 @@ pub struct ScanItem {
     /// `null` = unverified.
     pub medical_safe: Option<bool>,
     pub medical_warnings: Vec<WarningDto>,
+    /// Up to 4 other foods the model considered, best first ("Bukan ini?").
+    #[serde(default)]
+    pub alternatives: Vec<FoodChoice>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -112,11 +162,23 @@ pub fn build_items(
         };
         let (_, p) = portion::estimate(&d.bbox, &plate_bbox);
         let grams = portion::estimated_grams(food.default_portion_g, p);
-        let tags: HashSet<String> = food.tags.iter().cloned().collect();
-        let mut a = assess_menu(rules, user, Some(&tags));
-        if !user.avoid_foods.is_empty() {
-            a = apply_avoid_foods(a, user, &food_haystack([food.name.as_str()]));
-        }
+        let a = assess_food(rules, user, food);
+        let alternatives = d
+            .alternatives
+            .iter()
+            .filter(|alt| alt.label != d.label)
+            .filter_map(|alt| {
+                foods.get(&alt.label).map(|f| {
+                    food_choice(
+                        rules,
+                        user,
+                        f,
+                        Some((alt.confidence * 100.0).round() / 100.0),
+                    )
+                })
+            })
+            .take(4)
+            .collect();
         items.push(ScanItem {
             item_id: food.id,
             name: food.name.clone(),
@@ -129,6 +191,7 @@ pub fn build_items(
             nutrition: nutrition_for(food, grams),
             medical_safe: a.medical_safe,
             medical_warnings: crate::dto::warnings(&a),
+            alternatives,
         });
     }
     Built {
@@ -205,6 +268,7 @@ mod tests {
             label: label.into(),
             confidence: conf,
             bbox,
+            alternatives: Vec::new(),
         }
     }
 

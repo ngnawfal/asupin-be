@@ -1,6 +1,10 @@
 //! Detector abstraction with an HTTP sidecar and an optional ONNX backend.
 
-use crate::{error::VisionError, image_io::SanitizedImage, postprocess::RawDetection};
+use crate::{
+    error::VisionError,
+    image_io::SanitizedImage,
+    postprocess::{Alternative, RawDetection},
+};
 use async_trait::async_trait;
 use serde::Deserialize;
 use std::{path::Path, time::Duration};
@@ -29,6 +33,8 @@ struct WireDetection {
     label: String,
     confidence: f32,
     bbox: [f32; 4],
+    #[serde(default)]
+    alternatives: Vec<Alternative>,
 }
 
 /// Detector that calls a FastAPI/Ultralytics sidecar.
@@ -85,6 +91,7 @@ impl Detector for HttpDetector {
                 label: d.label,
                 confidence: d.confidence,
                 bbox: d.bbox,
+                alternatives: d.alternatives,
             })
             .collect())
     }

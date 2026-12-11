@@ -1,0 +1,11 @@
+[Unit]
+Description=Asupin updater (runs deploy jobs queued from the admin panel)
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/asupin/updater.env
+ExecStart=/usr/bin/python3 /opt/asupin-updater/asupin_updater.py
+TimeoutStartSec=45min
+Nice=10

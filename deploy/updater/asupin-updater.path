@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the Asupin updater when the admin panel queues a job
+
+[Path]
+DirectoryNotEmpty=/var/lib/asupin/deploy/requests
+Unit=asupin-updater.service
+
+[Install]
+WantedBy=multi-user.target

@@ -1,5 +1,6 @@
 //! Repository layer: runtime-checked sqlx queries. Enum columns are cast to/from text so no
 //! custom sqlx types are needed; geography is read via `ST_X/ST_Y` and written via `ST_MakePoint`.
+pub mod admin;
 pub mod chat;
 pub mod coverage;
 pub mod education;

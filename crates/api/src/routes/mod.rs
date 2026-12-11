@@ -6,6 +6,8 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::state::AppState;
 
 pub mod account;
+pub mod admin;
+pub mod admin_deploy;
 pub mod ai;
 pub mod assistant;
 pub mod auth;
@@ -40,4 +42,5 @@ pub fn v1() -> OpenApiRouter<AppState> {
         .merge(reports::router())
         .merge(wellbeing::router())
         .merge(push::router())
+        .merge(admin::router())
 }

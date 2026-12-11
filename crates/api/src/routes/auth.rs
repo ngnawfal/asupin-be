@@ -97,6 +97,9 @@ pub struct UserDto {
     pub id: Uuid,
     pub name: Option<String>,
     pub email: String,
+    /// `user` or `admin`.
+    #[schema(example = "user")]
+    pub role: String,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -190,6 +193,7 @@ async fn session_for(
             id: user.id,
             name: user.display_name.clone(),
             email: user.email.clone(),
+            role: user.role.clone(),
         },
         nutrition_targets: profile.as_ref().map(NutritionTargetsDto::from),
         medical_guard_rules: active_rule_keys(&state.rules(), &medical),
@@ -334,6 +338,9 @@ async fn register(
             return Err(AppError::Conflict("Email sudah terdaftar".into()));
         }
         Err(RegisterError::Db(e)) => return Err(e.into()),
+    }
+    if state.config.admin_emails.contains(&account.email) {
+        db::users::promote_admins(&state.db, std::slice::from_ref(&account.email)).await?;
     }
     let user = db::users::find_by_id(&state.db, id)
         .await?

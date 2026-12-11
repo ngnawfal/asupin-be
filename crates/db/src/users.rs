@@ -16,10 +16,35 @@ pub struct UserRow {
     pub timezone: String,
     pub consent_training: bool,
     pub created_at: DateTime<Utc>,
+    /// `user` or `admin`.
+    pub role: String,
+}
+
+impl UserRow {
+    pub fn is_admin(&self) -> bool {
+        self.role == "admin"
+    }
 }
 
 const USER_COLS: &str =
-    "id, email, password_hash, google_sub, display_name, timezone, consent_training, created_at";
+    "id, email, password_hash, google_sub, display_name, timezone, consent_training, created_at, role";
+
+/// Grants the admin role to existing accounts with these emails (case-insensitive). Returns how
+/// many accounts changed. Used at startup for the `ADMIN_EMAILS` bootstrap list.
+pub async fn promote_admins<'e>(
+    db: impl PgExecutor<'e>,
+    emails: &[String],
+) -> Result<u64, sqlx::Error> {
+    if emails.is_empty() {
+        return Ok(0);
+    }
+    let lowered: Vec<String> = emails.iter().map(|e| e.to_lowercase()).collect();
+    sqlx::query("UPDATE users SET role = 'admin' WHERE lower(email) = ANY($1) AND role <> 'admin'")
+        .bind(&lowered)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected())
+}
 
 pub struct NewAccount {
     pub id: Uuid,

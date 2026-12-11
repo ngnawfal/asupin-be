@@ -48,6 +48,11 @@ pub struct Config {
     pub area_sync_enabled: bool,
     /// `POST /auth/guest`: one-tap demo accounts with a sample profile, deleted after 24 h.
     pub guest_enabled: bool,
+    /// Accounts with these emails get the admin role (at startup and when they sign up).
+    pub admin_emails: Vec<String>,
+    /// Spool directory shared with the root-owned updater on the server (`requests/`, `state/`,
+    /// `logs/`). Unset: the admin "Update aplikasi" page is read-only and writes answer 503.
+    pub deploy_dir: Option<PathBuf>,
     /// VAPID private key (base64url, 32 bytes) for Web Push meal reminders; push is off without it.
     /// Generate once with `cargo run -p api --bin vapid_keygen` and keep it out of the repo.
     pub vapid_private_key: Option<String>,
@@ -152,6 +157,11 @@ impl Config {
             auth_rate_limit_per_min: parse("AUTH_RATE_LIMIT_PER_MIN", 10)?,
             area_sync_enabled: parse("AREA_SYNC_ENABLED", false)?,
             guest_enabled: parse("GUEST_ENABLED", false)?,
+            admin_emails: list("ADMIN_EMAILS")
+                .into_iter()
+                .map(|e| e.to_lowercase())
+                .collect(),
+            deploy_dir: var("DEPLOY_DIR").map(PathBuf::from),
             vapid_private_key: var("VAPID_PRIVATE_KEY"),
             vapid_subject: var("VAPID_SUBJECT").unwrap_or_else(|| "mailto:admin@asupin.id".into()),
             prewarm_areas: parse_points(var("PREWARM_AREAS").as_deref().unwrap_or("")),
@@ -231,6 +241,8 @@ impl Config {
             auth_rate_limit_per_min: 10_000,
             area_sync_enabled: false,
             guest_enabled: false,
+            admin_emails: vec![],
+            deploy_dir: None,
             vapid_private_key: None,
             vapid_subject: "mailto:admin@asupin.id".into(),
             prewarm_areas: Vec::new(),

@@ -25,6 +25,10 @@ async fn main() -> anyhow::Result<()> {
     if config.run_migrations {
         db::pool::migrate(&pool).await?;
     }
+    let promoted = db::users::promote_admins(&pool, &config.admin_emails).await?;
+    if promoted > 0 {
+        tracing::info!(promoted, "ADMIN_EMAILS: admin role granted");
+    }
     let addr = format!("{}:{}", config.host, config.port);
     let state = AppState::new(config, pool).await?;
     state.spawn_rule_refresh(Duration::from_secs(600));

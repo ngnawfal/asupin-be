@@ -2411,3 +2411,401 @@ async fn rate_limit_uses_the_cloudflare_visitor_ip_behind_the_web_proxy(pool: Pg
         StatusCode::UNAUTHORIZED
     );
 }
+
+// ---- custom avoided foods --------------------------------------------------------------------
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn avoided_foods_are_normalised_and_hide_matching_menus(pool: PgPool) {
+    let w = world(&pool).await;
+    let c = Client::new(pool.clone()).await;
+    let (tok, _, _) = c.register("avoid@x.co").await;
+    let (st, v) = c
+        .call(
+            Method::PUT,
+            "/api/v1/profile/medical",
+            Some(&tok),
+            Some(json!({"medical_conditions": ["gerd"], "allergies": [], "avoid_foods": ["Ayam!", "ayam", "  ", "bayam"]})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["avoid_foods"], json!(["ayam", "bayam"]));
+    let (_, v) = c.get("/api/v1/profile", &tok).await;
+    assert_eq!(v["data"]["avoid_foods"], json!(["ayam", "bayam"]));
+    assert_eq!(v["data"]["role"], "user");
+
+    let vid: Uuid = sqlx::query_scalar("SELECT vendor_id FROM menus WHERE id = $1")
+        .bind(w.ayam)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let (st, v) = c
+        .get(
+            &format!("/api/v1/lokamakan/vendors/{vid}?lat={}&lng={}", A.0, A.1),
+            &tok,
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let menus = v["data"]["menus"].as_array().unwrap();
+    let by_id = |id: Uuid| {
+        menus
+            .iter()
+            .find(|m| m["menu_id"] == id.to_string())
+            .unwrap()
+    };
+    assert_eq!(
+        by_id(w.ayam)["medical_safe"],
+        false,
+        "\"Nasi Ayam Bakar\" names ayam"
+    );
+    // the peanut menu is not affected: the allergy was removed and it does not contain ayam
+    assert_ne!(by_id(w.pecel)["medical_safe"], false);
+
+    // omitting avoid_foods keeps the list; more than 15 is rejected
+    let (_, v) = c
+        .call(
+            Method::PUT,
+            "/api/v1/profile/medical",
+            Some(&tok),
+            Some(json!({"medical_conditions": [], "allergies": []})),
+        )
+        .await;
+    assert_eq!(v["data"]["avoid_foods"], json!(["ayam", "bayam"]));
+    let many: Vec<String> = (0..16).map(|i| format!("makanan{i}")).collect();
+    let (st, v) = c
+        .call(
+            Method::PUT,
+            "/api/v1/profile/medical",
+            Some(&tok),
+            Some(json!({"medical_conditions": [], "allergies": [], "avoid_foods": many})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    assert!(v["error"]["fields"]["avoid_foods"].is_string());
+}
+
+// ---- admin panel -----------------------------------------------------------------------------
+
+async fn admin_client(pool: PgPool, deploy_dir: Option<std::path::PathBuf>) -> Client {
+    let mut cfg = Config::for_tests();
+    cfg.admin_emails = vec!["boss@x.co".into()];
+    cfg.deploy_dir = deploy_dir;
+    Client::with_state(AppState::new(cfg, pool).await.unwrap())
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_routes_require_the_admin_role(pool: PgPool) {
+    let c = admin_client(pool, None).await;
+    let (admin, _, admin_id) = c.register("Boss@x.co").await;
+    let (user, _, user_id) = c.register("user@x.co").await;
+
+    assert_eq!(
+        c.call(Method::GET, "/api/v1/admin/overview", None, None)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        c.get("/api/v1/admin/overview", &user).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let (st, v) = c.get("/api/v1/admin/overview", &admin).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["users"]["total"], 2);
+    assert_eq!(v["data"]["users"]["admins"], 1);
+    assert_eq!(v["data"]["daily"].as_array().unwrap().len(), 14);
+
+    // ADMIN_EMAILS applies at sign-up (case-insensitive) and is visible to the client
+    let (_, v) = c.get("/api/v1/profile", &admin).await;
+    assert_eq!(v["data"]["role"], "admin");
+
+    let (st, v) = c.get("/api/v1/admin/users?kind=admin", &admin).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["total"], 1);
+    assert_eq!(v["data"]["items"][0]["email"], "boss@x.co");
+    assert_eq!(
+        c.get("/api/v1/admin/users?kind=nope", &admin).await.0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    // an admin cannot demote or delete themself
+    let me = format!("/api/v1/admin/users/{admin_id}");
+    assert_eq!(
+        c.call(
+            Method::PATCH,
+            &me,
+            Some(&admin),
+            Some(json!({"role": "user"}))
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        c.call(Method::DELETE, &me, Some(&admin), None).await.0,
+        StatusCode::CONFLICT
+    );
+
+    // promoting takes effect on the next request; demoting removes access immediately
+    let other = format!("/api/v1/admin/users/{user_id}");
+    let (st, v) = c
+        .call(
+            Method::PATCH,
+            &other,
+            Some(&admin),
+            Some(json!({"role": "admin"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["role"], "admin");
+    assert_eq!(
+        c.get("/api/v1/admin/overview", &user).await.0,
+        StatusCode::OK
+    );
+    c.call(
+        Method::PATCH,
+        &other,
+        Some(&admin),
+        Some(json!({"role": "user"})),
+    )
+    .await;
+    assert_eq!(
+        c.get("/api/v1/admin/overview", &user).await.0,
+        StatusCode::FORBIDDEN
+    );
+
+    let (st, _) = c.call(Method::DELETE, &other, Some(&admin), None).await;
+    assert_eq!(st, StatusCode::OK);
+    let (_, v) = c.get("/api/v1/admin/audit", &admin).await;
+    let actions: Vec<&str> = v["data"]["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|a| a["action"].as_str().unwrap())
+        .collect();
+    assert_eq!(actions, ["user.delete", "user.role", "user.role"]);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn admin_edits_vendors_menus_tips_and_rules(pool: PgPool) {
+    let w = world(&pool).await;
+    let c = admin_client(pool.clone(), None).await;
+    let (admin, _, _) = c.register("boss@x.co").await;
+    let vid: Uuid = sqlx::query_scalar("SELECT vendor_id FROM menus WHERE id = $1")
+        .bind(w.ayam)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    let (st, v) = c.get("/api/v1/admin/vendors?q=bahari", &admin).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["total"], 1);
+    assert_eq!(v["data"]["items"][0]["menus"], 4);
+
+    let path = format!("/api/v1/admin/vendors/{vid}");
+    let (st, v) = c
+        .call(
+            Method::PATCH,
+            &path,
+            Some(&admin),
+            Some(json!({"verified": true, "category": "Warteg", "address": ""})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["verified"], true);
+    assert_eq!(v["data"]["category"], "Warteg");
+    assert!(v["data"]["address"].is_null(), "empty string clears");
+    assert_eq!(
+        c.call(
+            Method::PATCH,
+            &path,
+            Some(&admin),
+            Some(json!({"name": "  "}))
+        )
+        .await
+        .0,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+
+    let (st, v) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/admin/menus/{}", w.ayam),
+            Some(&admin),
+            Some(json!({"price_idr": 17000, "is_available": false})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["price_idr"], 17000);
+    assert_eq!(v["data"]["is_available"], false);
+    let (_, v) = c.get(&path, &admin).await;
+    assert_eq!(v["data"]["menu_items"].as_array().unwrap().len(), 4);
+
+    // tips: create validates condition codes, edit merges
+    let (st, v) = c
+        .post("/api/v1/admin/tips", &admin, json!({"category": "Gizi Umum", "title": "Minum air", "body_md": "Cukup minum.", "relevant_conditions": ["zzz"]}))
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+    let (st, v) = c
+        .post("/api/v1/admin/tips", &admin, json!({"category": "Gizi Umum", "title": "Minum air", "body_md": "Cukup minum.", "relevant_conditions": ["gerd"]}))
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert_eq!(v["data"]["read_seconds"], 30);
+    let tip = v["data"]["id"].as_str().unwrap().to_string();
+    let (st, v) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/admin/tips/{tip}"),
+            Some(&admin),
+            Some(json!({"title": "Minum air putih"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["title"], "Minum air putih");
+    assert_eq!(v["data"]["relevant_conditions"], json!(["gerd"]));
+
+    // rules: allergen rules stay exclude; an edit is applied to the running rule set at once
+    let (_, v) = c.get("/api/v1/admin/guard-rules", &admin).await;
+    let rules = v["data"].as_array().unwrap();
+    let peanut = rules
+        .iter()
+        .find(|r| r["rule_key"] == "exclude_peanut")
+        .unwrap();
+    let (st, _) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/admin/guard-rules/{}", peanut["id"]),
+            Some(&admin),
+            Some(json!({"action": "warn"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let spicy = rules
+        .iter()
+        .find(|r| r["rule_key"] == "avoid_spicy")
+        .unwrap();
+    let (st, v) = c
+        .call(
+            Method::PATCH,
+            &format!("/api/v1/admin/guard-rules/{}", spicy["id"]),
+            Some(&admin),
+            Some(json!({"message": "Pedas bikin perih lambung."})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    let (_, v) = c
+        .get(
+            &format!("/api/v1/lokamakan/menus/{}", w.sambal_ayam),
+            &admin,
+        )
+        .await;
+    assert!(v.to_string().contains("Pedas bikin perih lambung."), "{v}");
+
+    // bulk delete removes vendors and their menus
+    let (st, v) = c
+        .post(
+            "/api/v1/admin/vendors/bulk-delete",
+            &admin,
+            json!({"ids": [vid]}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["deleted"], 1);
+    assert_eq!(c.get(&path, &admin).await.0, StatusCode::NOT_FOUND);
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn deploy_requests_are_queued_for_the_updater(pool: PgPool) {
+    let dir = std::env::temp_dir().join(format!("asupin-deploy-{}", Uuid::now_v7()));
+    std::fs::create_dir_all(dir.join("state")).unwrap();
+    let c = admin_client(pool.clone(), Some(dir.clone())).await;
+    let (admin, _, _) = c.register("boss@x.co").await;
+
+    let (st, v) = c.get("/api/v1/admin/system", &admin).await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["deploy"]["enabled"], true);
+    assert!(v["data"]["deploy"]["job"].is_null());
+
+    // branches must come from the updater's list
+    let (st, _) = c
+        .post(
+            "/api/v1/admin/deploy",
+            &admin,
+            json!({"target": "fe", "fe_branch": "main"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    std::fs::write(
+        dir.join("state/branches.json"),
+        json!({"fe": [{"name": "main", "commit": "aaa"}], "be": [{"name": "main", "commit": "bbb"}],
+               "repos": {"fe": "o/fe", "be": "o/be"}})
+        .to_string(),
+    )
+    .unwrap();
+    let (st, v) = c
+        .post(
+            "/api/v1/admin/deploy",
+            &admin,
+            json!({"target": "both", "fe_branch": "main"}),
+        )
+        .await;
+    assert_eq!(
+        st,
+        StatusCode::UNPROCESSABLE_ENTITY,
+        "be_branch missing: {v}"
+    );
+    let (st, v) = c
+        .post(
+            "/api/v1/admin/deploy",
+            &admin,
+            json!({"target": "both", "fe_branch": "main", "be_branch": "main"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::ACCEPTED, "{v}");
+    let id = v["data"]["id"].as_str().unwrap().to_string();
+    assert_eq!(v["data"]["state"], "queued");
+    assert_eq!(v["data"]["steps"].as_array().unwrap().len(), 8);
+    assert!(dir.join("requests").join(&id).exists());
+    assert!(dir.join("jobs").join(format!("{id}.json")).exists());
+
+    // one job at a time
+    let (st, _) = c
+        .post(
+            "/api/v1/admin/deploy/rollback",
+            &admin,
+            json!({"target": "fe"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CONFLICT);
+
+    std::fs::create_dir_all(dir.join("logs")).unwrap();
+    std::fs::write(
+        dir.join("logs").join(format!("{id}.log")),
+        "baris 1\nbaris 2\n",
+    )
+    .unwrap();
+    let (st, v) = c
+        .get(&format!("/api/v1/admin/deploy/jobs/{id}/log"), &admin)
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["lines"], json!(["baris 1", "baris 2"]));
+    assert_eq!(
+        c.get("/api/v1/admin/deploy/jobs/..%2F..%2Fetc/log", &admin)
+            .await
+            .0,
+        StatusCode::NOT_FOUND
+    );
+
+    let (_, v) = c.get("/api/v1/admin/system", &admin).await;
+    assert_eq!(v["data"]["deploy"]["job"]["id"], id);
+    assert_eq!(v["data"]["deploy"]["repos"]["fe"], "o/fe");
+    let _ = std::fs::remove_dir_all(&dir);
+
+    // without the updater the page is read-only (same admin token, server without DEPLOY_DIR)
+    let c = admin_client(pool, None).await;
+    let (_, v) = c.get("/api/v1/admin/system", &admin).await;
+    assert_eq!(v["data"]["deploy"]["enabled"], false);
+    let (st, _) = c
+        .post("/api/v1/admin/deploy/branches", &admin, json!({}))
+        .await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE);
+}

@@ -32,6 +32,8 @@ pub struct AppState {
     pub limiter: Arc<RateLimiter>,
     /// Map cells being discovered right now (prevents duplicate fetches).
     pub syncing: Arc<std::sync::Mutex<std::collections::HashSet<String>>>,
+    /// When this process started (admin system page).
+    pub started_at: chrono::DateTime<chrono::Utc>,
 }
 
 impl AppState {
@@ -70,6 +72,7 @@ impl AppState {
             grab,
             limiter: Arc::new(RateLimiter::default()),
             syncing: Arc::default(),
+            started_at: chrono::Utc::now(),
         })
     }
 

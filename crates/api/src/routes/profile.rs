@@ -48,6 +48,9 @@ pub struct NutriSetupRequest {
     /// When given, replaces the medical history; when omitted it is left untouched.
     pub medical_conditions: Option<Vec<String>>,
     pub allergies: Option<Vec<String>>,
+    /// Foods the user avoids, typed freely (max 15). When given, replaces the list.
+    #[schema(example = json!(["udang", "santan"]))]
+    pub avoid_foods: Option<Vec<String>>,
     #[validate(length(max = 500, message = "maks 500 karakter"))]
     pub other_conditions_note: Option<String>,
 }
@@ -76,6 +79,9 @@ pub struct PutMedicalRequest {
     #[serde(default)]
     #[schema(example = json!(["peanut"]))]
     pub allergies: Vec<String>,
+    /// When given, replaces the avoided foods; when omitted they are left untouched.
+    #[schema(example = json!(["udang"]))]
+    pub avoid_foods: Option<Vec<String>>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -93,6 +99,9 @@ pub struct BodyDto {
 pub struct ProfileData {
     pub name: Option<String>,
     pub email: String,
+    /// `user` or `admin`.
+    #[schema(example = "user")]
+    pub role: String,
     pub body: BodyDto,
     pub goal: Goal,
     pub daily_budget_idr: i64,
@@ -100,6 +109,8 @@ pub struct ProfileData {
     pub consent_training: bool,
     pub medical_conditions: Vec<String>,
     pub allergies: Vec<String>,
+    /// Foods the user avoids; menus naming them (or their ingredients) are hidden.
+    pub avoid_foods: Vec<String>,
     pub nutrition_targets: NutritionTargetsDto,
     pub medical_guard_rules: Vec<String>,
     pub notice: Option<String>,
@@ -109,6 +120,7 @@ pub struct ProfileData {
 pub struct MedicalData {
     pub medical_conditions: Vec<String>,
     pub allergies: Vec<String>,
+    pub avoid_foods: Vec<String>,
     pub medical_guard_rules: Vec<String>,
 }
 
@@ -161,6 +173,23 @@ async fn validate_codes(
     }
 }
 
+/// Normalises, de-duplicates and caps the user's free-text avoided foods.
+fn norm_avoid_foods(v: Vec<String>) -> Result<Vec<String>, AppError> {
+    let mut out: Vec<String> = v
+        .iter()
+        .filter_map(|s| domain::medical::normalize_food_keyword(s))
+        .collect();
+    out.sort();
+    out.dedup();
+    if out.len() > domain::medical::MAX_AVOID_FOODS {
+        return Err(AppError::field(
+            "avoid_foods",
+            format!("maksimal {} makanan", domain::medical::MAX_AVOID_FOODS),
+        ));
+    }
+    Ok(out)
+}
+
 fn norm(v: Vec<String>) -> Vec<String> {
     let mut v: Vec<String> = v.into_iter().map(|s| s.trim().to_lowercase()).collect();
     v.sort();
@@ -182,6 +211,7 @@ async fn profile_data(
     Ok(ProfileData {
         name: user.display_name,
         email: user.email,
+        role: user.role,
         body: BodyDto {
             height_cm: p.height_cm,
             weight_kg: p.weight_kg,
@@ -198,6 +228,7 @@ async fn profile_data(
         medical_guard_rules: active_rule_keys(&state.rules(), &uctx.medical),
         medical_conditions: uctx.medical.conditions,
         allergies: uctx.medical.allergens,
+        avoid_foods: uctx.medical.avoid_foods,
         notice,
     })
 }
@@ -227,6 +258,7 @@ async fn nutri_setup(
         .date_naive();
     let conditions = req.medical_conditions.clone().map(norm);
     let allergies = req.allergies.clone().map(norm);
+    let avoid_foods = req.avoid_foods.clone().map(norm_avoid_foods).transpose()?;
     validate_codes(
         &state,
         conditions.as_deref().unwrap_or_default(),
@@ -278,6 +310,9 @@ async fn nutri_setup(
             &allergies.unwrap_or(cur.allergens),
         )
         .await?;
+    }
+    if let Some(avoid) = &avoid_foods {
+        db::profile::replace_avoid_foods(&mut tx, user.id, avoid).await?;
     }
     tx.commit().await?;
     ok(profile_data(&state, user.id, notice).await?)
@@ -362,18 +397,32 @@ async fn put_medical(
 ) -> ApiResult<MedicalData> {
     let conditions = norm(req.medical_conditions);
     let allergies = norm(req.allergies);
+    let avoid_foods = req.avoid_foods.map(norm_avoid_foods).transpose()?;
     validate_codes(&state, &conditions, &allergies).await?;
     let mut tx = state.db.begin().await?;
     db::profile::replace_medical(&mut tx, user.id, &conditions, &allergies).await?;
+    if let Some(avoid) = &avoid_foods {
+        db::profile::replace_avoid_foods(&mut tx, user.id, avoid).await?;
+    }
     tx.commit().await?;
+    let avoid_foods = match avoid_foods {
+        Some(a) => a,
+        None => {
+            db::profile::get_medical(&state.db, user.id)
+                .await?
+                .avoid_foods
+        }
+    };
     let medical = UserMedical {
         conditions,
         allergens: allergies,
+        avoid_foods,
     };
     ok(MedicalData {
         medical_guard_rules: active_rule_keys(&state.rules(), &medical),
         medical_conditions: medical.conditions,
         allergies: medical.allergens,
+        avoid_foods: medical.avoid_foods,
     })
 }
 

@@ -4,4 +4,4 @@ pub mod jwt;
 pub mod password;
 pub mod tokens;
 
-pub use extractor::AuthUser;
+pub use extractor::{AdminUser, AuthUser};

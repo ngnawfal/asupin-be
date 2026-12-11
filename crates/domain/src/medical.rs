@@ -73,6 +73,64 @@ impl RuleSet {
 pub struct UserMedical {
     pub conditions: Vec<String>,
     pub allergens: Vec<String>,
+    /// Foods/ingredients the user typed in themselves ("udang", "santan"), already normalised by
+    /// [`normalize_food_keyword`]. Matched by whole words against the menu name and its components.
+    pub avoid_foods: Vec<String>,
+}
+
+/// Most free-text foods a user may list.
+pub const MAX_AVOID_FOODS: usize = 15;
+
+/// Normalises one user-typed food/ingredient: lowercase, letters/digits/spaces only, single
+/// spaces, 2–30 characters. `None` when nothing usable is left.
+pub fn normalize_food_keyword(raw: &str) -> Option<String> {
+    let cleaned: String = raw
+        .chars()
+        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+        .collect::<String>()
+        .to_lowercase();
+    let word = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let len = word.chars().count();
+    (2..=30).contains(&len).then_some(word)
+}
+
+/// Lowercased text of a menu (name plus ingredient names) padded for whole-word matching.
+pub fn food_haystack<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
+    let mut out = String::from(" ");
+    for part in parts {
+        for c in part.chars() {
+            out.extend(if c.is_alphanumeric() {
+                c.to_lowercase().collect::<Vec<_>>()
+            } else {
+                vec![' ']
+            });
+        }
+        out.push(' ');
+    }
+    let words = out.split_whitespace().collect::<Vec<_>>().join(" ");
+    format!(" {words} ")
+}
+
+/// Marks a menu as excluded when its text (see [`food_haystack`]) contains a food the user avoids.
+pub fn apply_avoid_foods(
+    mut a: MenuAssessment,
+    user: &UserMedical,
+    haystack: &str,
+) -> MenuAssessment {
+    let hit = user
+        .avoid_foods
+        .iter()
+        .find(|kw| haystack.contains(&format!(" {kw} ")));
+    if let Some(kw) = hit {
+        a.medical_safe = Some(false);
+        a.warnings.push(GuardWarning {
+            condition: "avoid_food".into(),
+            rule_key: "avoid_food".into(),
+            message: format!("Mengandung {kw}, yang kamu tandai untuk dihindari."),
+            action: GuardAction::Exclude,
+        });
+    }
+    a
 }
 
 impl UserMedical {
@@ -85,7 +143,7 @@ impl UserMedical {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.conditions.is_empty() && self.allergens.is_empty()
+        self.conditions.is_empty() && self.allergens.is_empty() && self.avoid_foods.is_empty()
     }
 }
 
@@ -195,17 +253,23 @@ pub fn assess_estimated_menu(
         return base;
     }
     let mut warnings = base.warnings;
-    if let Some(allergen) = user.allergens.first() {
+    let avoid: Vec<&str> = user
+        .allergens
+        .iter()
+        .map(|a| allergen_label(a))
+        .chain(user.avoid_foods.iter().map(String::as_str))
+        .collect();
+    if !avoid.is_empty() {
         warnings.push(GuardWarning {
-            condition: allergen.clone(),
+            condition: user
+                .allergens
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "avoid_food".into()),
             rule_key: "estimate_allergy_check".into(),
             message: format!(
                 "Menu ini perkiraan. Pastikan ke penjual bahwa tidak mengandung {}.",
-                user.allergens
-                    .iter()
-                    .map(|a| allergen_label(a))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+                avoid.join(", ")
             ),
             action: GuardAction::Warn,
         });
@@ -330,6 +394,7 @@ mod tests {
 
     fn user(conditions: &[&str], allergens: &[&str]) -> UserMedical {
         UserMedical {
+            avoid_foods: Vec::new(),
             conditions: conditions.iter().map(|s| s.to_string()).collect(),
             allergens: allergens.iter().map(|s| s.to_string()).collect(),
         }
@@ -430,5 +495,52 @@ mod tests {
         assert_eq!(safe_badges(&u, &clean), ["Aman Diabetes"]);
         let unverified = assess_menu(&ruleset(), &u, None);
         assert!(safe_badges(&u, &unverified).is_empty());
+    }
+
+    #[test]
+    fn avoid_foods_match_whole_words_only() {
+        let u = UserMedical {
+            avoid_foods: vec!["ayam".into(), "santan".into()],
+            ..Default::default()
+        };
+        let base = || assess_menu(&ruleset(), &u, Some(&tags(&[])));
+        let hit = apply_avoid_foods(base(), &u, &food_haystack(["Nasi Ayam Bakar"]));
+        assert!(hit.is_excluded());
+        assert_eq!(hit.warnings[0].rule_key, "avoid_food");
+        assert!(hit.warnings[0].message.contains("ayam"));
+        // "bayam" contains "ayam" but is a different word
+        let spinach = apply_avoid_foods(base(), &u, &food_haystack(["Sayur bayam bening"]));
+        assert_eq!(spinach.medical_safe, Some(true));
+        // ingredient names count too, punctuation is ignored
+        let curry = apply_avoid_foods(
+            base(),
+            &u,
+            &food_haystack(["Lodeh", "Santan kelapa, segar (Coconut milk)"]),
+        );
+        assert!(curry.is_excluded());
+    }
+
+    #[test]
+    fn food_keywords_are_normalised() {
+        assert_eq!(
+            normalize_food_keyword("  Udang  Rebon! "),
+            Some("udang rebon".into())
+        );
+        assert_eq!(normalize_food_keyword("x"), None);
+        assert_eq!(normalize_food_keyword("---"), None);
+        assert_eq!(normalize_food_keyword(&"a".repeat(31)), None);
+    }
+
+    #[test]
+    fn estimated_menu_asks_to_check_avoided_foods_with_the_seller() {
+        let u = UserMedical {
+            avoid_foods: vec!["udang".into()],
+            ..Default::default()
+        };
+        let a = assess_estimated_menu(&ruleset(), &u, Some(&tags(&[])));
+        assert_eq!(a.medical_safe, None);
+        assert!(a.warnings[0].message.ends_with("tidak mengandung udang."));
+        // an unverified menu cannot be confirmed free of the food
+        assert_eq!(assess_menu(&ruleset(), &u, None).medical_safe, None);
     }
 }

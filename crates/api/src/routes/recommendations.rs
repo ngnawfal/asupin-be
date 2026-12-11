@@ -408,7 +408,7 @@ pub async fn run_search(
         )
         .await?;
         let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
-        let tags = MenuTags::load(state, &ids).await?;
+        let tags = MenuTags::load(state, &ids, &uctx.medical).await?;
         let mut open_scored: Vec<(f32, Scored)> = Vec::new();
         let mut closed_scored: Vec<(f32, Scored)> = Vec::new();
         let mut matched_open_scored: Vec<(f32, Scored)> = Vec::new();
@@ -618,7 +618,7 @@ pub async fn run_search(
             )
             .await?;
             let ids: Vec<Uuid> = wide.iter().map(|c| c.menu_id).collect();
-            let tags = MenuTags::load(state, &ids).await?;
+            let tags = MenuTags::load(state, &ids, &uctx.medical).await?;
             min_price_nearby_idr = wide
                 .iter()
                 .filter(|c| {

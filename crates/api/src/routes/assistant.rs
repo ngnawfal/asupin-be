@@ -17,7 +17,7 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use db::chat::{UserMemoryRow, UserMemoryWrite};
-use domain::medical::assess_menu;
+use domain::medical::{apply_avoid_foods, assess_menu, food_haystack, MenuAssessment};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use utoipa::{IntoParams, ToSchema};
@@ -1013,7 +1013,11 @@ async fn food_text(
         items.push(match matched {
             Some(food) => {
                 let tags: HashSet<String> = food.tags.iter().cloned().collect();
-                let a = assess_menu(&rules, &uctx.medical, Some(&tags));
+                let mut a = assess_menu(&rules, &uctx.medical, Some(&tags));
+                if !uctx.medical.avoid_foods.is_empty() {
+                    let text = food_haystack([p.name.as_str(), food.name.as_str()]);
+                    a = apply_avoid_foods(a, &uctx.medical, &text);
+                }
                 FoodTextItem {
                     name: p.name,
                     matched_food: Some(food.name.clone()),
@@ -1024,20 +1028,30 @@ async fn food_text(
                     medical_warnings: warnings(&a),
                 }
             }
-            None => FoodTextItem {
-                name: p.name,
-                matched_food: None,
-                grams: p.grams,
-                nutrition: NutritionDto::new(
-                    p.calories.round() as i32,
-                    p.protein_g,
-                    p.carbs_g,
-                    p.fat_g,
-                ),
-                source: "ai_estimate",
-                medical_safe: None,
-                medical_warnings: Vec::new(),
-            },
+            None => {
+                // Not in the food table: still unverified, but a food the user avoids is flagged.
+                let unverified = MenuAssessment {
+                    medical_safe: None,
+                    penalty: 0.0,
+                    warnings: Vec::new(),
+                };
+                let a =
+                    apply_avoid_foods(unverified, &uctx.medical, &food_haystack([p.name.as_str()]));
+                FoodTextItem {
+                    name: p.name,
+                    matched_food: None,
+                    grams: p.grams,
+                    nutrition: NutritionDto::new(
+                        p.calories.round() as i32,
+                        p.protein_g,
+                        p.carbs_g,
+                        p.fat_g,
+                    ),
+                    source: "ai_estimate",
+                    medical_safe: a.medical_safe,
+                    medical_warnings: warnings(&a),
+                }
+            }
         });
     }
     let total = NutritionDto::new(

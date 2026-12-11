@@ -328,7 +328,7 @@ async fn nearby(
     )
     .await?;
     let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
-    let tags = MenuTags::load(&state, &ids).await?;
+    let tags = MenuTags::load(&state, &ids, &uctx.medical).await?;
     let local = uctx.local_now();
 
     // Group by vendor, preserving nearest-first order.
@@ -483,7 +483,7 @@ async fn vendor_detail(
     };
     let menus = db::lokamakan::vendor_menus(&state.db, id).await?;
     let ids: Vec<Uuid> = menus.iter().map(|m| m.id).collect();
-    let tags = MenuTags::load(&state, &ids).await?;
+    let tags = MenuTags::load(&state, &ids, &uctx.medical).await?;
     let rules = state.rules();
     let menus: Vec<MenuDto> = menus
         .iter()
@@ -550,7 +550,7 @@ async fn menu_detail(
     let vendor = db::lokamakan::get_vendor(&state.db, m.vendor_id)
         .await?
         .ok_or(AppError::NotFound("Warung"))?;
-    let tags = MenuTags::load(&state, &[m.id]).await?;
+    let tags = MenuTags::load(&state, &[m.id], &uctx.medical).await?;
     let a = tags.assess(&state.rules(), &uctx.medical, m.id, m.is_estimate);
     let components = db::lokamakan::menu_components(&state.db, m.id)
         .await?

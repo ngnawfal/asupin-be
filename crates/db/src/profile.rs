@@ -180,10 +180,38 @@ pub async fn get_medical(db: &sqlx::PgPool, user_id: Uuid) -> Result<UserMedical
     .bind(user_id)
     .fetch_all(db)
     .await?;
+    let avoid_foods: Vec<String> = sqlx::query_scalar(
+        "SELECT keyword FROM user_avoid_foods WHERE user_id = $1 ORDER BY keyword",
+    )
+    .bind(user_id)
+    .fetch_all(db)
+    .await?;
     Ok(UserMedical {
         conditions,
         allergens,
+        avoid_foods,
     })
+}
+
+/// Replaces the user's free-text avoided foods (callers normalise them first).
+pub async fn replace_avoid_foods(
+    conn: &mut PgConnection,
+    user_id: Uuid,
+    keywords: &[String],
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM user_avoid_foods WHERE user_id = $1")
+        .bind(user_id)
+        .execute(&mut *conn)
+        .await?;
+    sqlx::query(
+        "INSERT INTO user_avoid_foods (user_id, keyword)
+         SELECT $1, k FROM unnest($2::text[]) AS k ON CONFLICT DO NOTHING",
+    )
+    .bind(user_id)
+    .bind(keywords)
+    .execute(&mut *conn)
+    .await
+    .map(|_| ())
 }
 
 /// Replaces the user's condition and allergy lists (callers validate codes first).

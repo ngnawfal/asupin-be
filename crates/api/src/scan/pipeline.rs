@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use db::scans::FoodItemRow;
-use domain::medical::{assess_menu, RuleSet, UserMedical};
+use domain::medical::{apply_avoid_foods, assess_menu, food_haystack, RuleSet, UserMedical};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -113,7 +113,10 @@ pub fn build_items(
         let (_, p) = portion::estimate(&d.bbox, &plate_bbox);
         let grams = portion::estimated_grams(food.default_portion_g, p);
         let tags: HashSet<String> = food.tags.iter().cloned().collect();
-        let a = assess_menu(rules, user, Some(&tags));
+        let mut a = assess_menu(rules, user, Some(&tags));
+        if !user.avoid_foods.is_empty() {
+            a = apply_avoid_foods(a, user, &food_haystack([food.name.as_str()]));
+        }
         items.push(ScanItem {
             item_id: food.id,
             name: food.name.clone(),
@@ -231,7 +234,7 @@ mod tests {
     fn rice_egg_sambal_for_gerd_warns_and_sizes_portions() {
         let user = UserMedical {
             conditions: vec!["gerd".into()],
-            allergens: vec![],
+            ..Default::default()
         };
         let dets = [
             det("plate", 0.9, [0.0, 0.0, 400.0, 400.0]),

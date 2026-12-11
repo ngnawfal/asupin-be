@@ -103,6 +103,31 @@ pub async fn menu_tags<'e>(
         .collect())
 }
 
+/// Menu name plus the names of its components, for matching foods a user avoids.
+pub async fn menu_texts<'e>(
+    db: impl PgExecutor<'e>,
+    menu_ids: &[Uuid],
+) -> Result<HashMap<Uuid, Vec<String>>, sqlx::Error> {
+    let rows: Vec<(Uuid, String, Vec<String>)> = sqlx::query_as(
+        "SELECT m.id, m.name, COALESCE(array_agg(fi.name) FILTER (WHERE fi.name IS NOT NULL), '{}')
+         FROM menus m
+         LEFT JOIN menu_components mc ON mc.menu_id = m.id
+         LEFT JOIN food_items fi ON fi.id = mc.food_item_id
+         WHERE m.id = ANY($1)
+         GROUP BY m.id, m.name",
+    )
+    .bind(menu_ids)
+    .fetch_all(db)
+    .await?;
+    Ok(rows
+        .into_iter()
+        .map(|(id, name, mut parts)| {
+            parts.insert(0, name);
+            (id, parts)
+        })
+        .collect())
+}
+
 #[derive(Debug, Clone, FromRow)]
 pub struct VendorRow {
     pub id: Uuid,

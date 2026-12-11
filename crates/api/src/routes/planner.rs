@@ -154,7 +154,7 @@ async fn create_plan(
     )
     .await?;
     let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
-    let tags = MenuTags::load(&state, &ids).await?;
+    let tags = MenuTags::load(&state, &ids, &uctx.medical).await?;
     let mut options: Vec<SurvivalOption> = cands
         .into_iter()
         .filter(|c| {

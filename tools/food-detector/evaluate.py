@@ -50,6 +50,42 @@ CLASS_KEYWORDS: dict[str, list[str]] = {
     "soto udang": ["soto"],
 }
 
+# Ingredient photos (SunnyAgarwal4274/Food_and_Vegetables, 36 classes; classes we have no label for are left out).
+INGREDIENT_KEYWORDS: dict[str, list[str]] = {
+    "apple": ["apel"],
+    "banana": ["pisang"],
+    "beetroot": ["bit"],
+    "bell pepper": ["paprika"],
+    "capsicum": ["paprika"],
+    "paprika": ["paprika"],
+    "cabbage": ["kol"],
+    "carrot": ["wortel"],
+    "cauliflower": ["kembang_kol"],
+    "chilli pepper": ["cabai"],
+    "jalepeno": ["cabai"],
+    "corn": ["jagung"],
+    "sweetcorn": ["jagung"],
+    "cucumber": ["timun"],
+    "eggplant": ["terong"],
+    "garlic": ["bawang_putih"],
+    "ginger": ["jahe"],
+    "lemon": ["lemon", "jeruk_nipis"],
+    "lettuce": ["selada"],
+    "mango": ["mangga"],
+    "onion": ["bawang"],
+    "orange": ["jeruk"],
+    "peas": ["kapri", "kacang"],
+    "pineapple": ["nanas"],
+    "potato": ["kentang"],
+    "raddish": ["lobak"],
+    "turnip": ["lobak"],
+    "soy beans": ["kedelai"],
+    "spinach": ["bayam"],
+    "sweetpotato": ["ubi"],
+    "tomato": ["tomat"],
+    "watermelon": ["semangka"],
+}
+
 ALIASES = {
     "telor gulung": "telur gulung",
     "martabak elur": "martabak telur",
@@ -67,6 +103,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     parser.add_argument("--top", type=int, default=3)
+    parser.add_argument("--set", choices=["dishes", "ingredients"], default="dishes")
     parser.add_argument("--min-class", type=int, default=3, help="skip classes with fewer photos")
     parser.add_argument("--per-class", type=int, default=0, help="use at most N photos per class (0 = all)")
     args = parser.parse_args()
@@ -81,7 +118,7 @@ def main() -> None:
     used: collections.Counter = collections.Counter()
     for m in meta:
         cls = norm(m["label"])
-        keys = CLASS_KEYWORDS.get(cls)
+        keys = (INGREDIENT_KEYWORDS if args.set == "ingredients" else CLASS_KEYWORDS).get(cls)
         if not keys or (args.per_class and used[cls] >= args.per_class):
             continue
         used[cls] += 1

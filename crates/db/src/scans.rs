@@ -165,7 +165,9 @@ pub async fn search_foods<'e>(
 ) -> Result<Vec<FoodItemRow>, sqlx::Error> {
     sqlx::query_as(&format!(
         "{ITEM_SELECT}
-         WHERE strpos(lower(fi.name), lower($1)) > 0 OR similarity(lower(fi.name), lower($1)) >= 0.3
+         WHERE strpos(lower(fi.name), lower($1)) > 0
+            OR similarity(lower(fi.name), lower($1)) >= 0.3
+            OR strpos(replace(coalesce(fi.yolo_label, ''), '_', ' '), lower($1)) > 0
          GROUP BY fi.id
          ORDER BY (fi.yolo_label IS NOT NULL) DESC,
                   (lower(fi.name) ~ 'mentah|raw|segar|kering|bubuk|tepung') ASC,

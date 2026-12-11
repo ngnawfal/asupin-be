@@ -11,3 +11,27 @@
 - `tips.csv`: artikel singkat edukasi gizi & kondisi medis.
 
 Jalankan: `cargo run -p seeder` (opsi `--dir`, `--database-url`); idempoten, menjalankan migrasi dulu, juga membuat akun demo.
+
+## Quick Food Scan vocabulary (387 labels)
+
+| Tier | Source | Nutrition |
+|---|---|---|
+| 43 base foods | `food_items.csv` (`yolo_label` column) | TKPI / hand-checked |
+| 165 curated dishes | `scan_dishes.csv` + `tools/food-detector/dish_prompts.py` | **estimates** of typical values (4p+4c+9f kcal), not TKPI; always confirmed by the user |
+| 25 well-known TKPI dishes + 154 ingredients | `tkpi_dish_labels.csv` (generated), `ingredient_prompts.py` | official TKPI row of the same name |
+
+`python tools/food-detector/build_vocab.py` rebuilds `models/text_embeddings.npz` and `tkpi_dish_labels.csv`;
+`cargo run -p seeder -- --only-foods` loads the food table without touching vendors, menus or users.
+Adding a food needs no training: prompts, a `food_items` row, and a rebuild.
+
+Measured zero-shot accuracy (`tools/food-detector/evaluate.py`; photos from Hugging Face
+`rzyuanda/indonesian_food_v2` (173 photos, 23 dish classes) and `SunnyAgarwal4274/Food_and_Vegetables` (192 photos, 32 classes),
+used only for evaluation and not redistributed):
+
+| Photos | top-1 | top-5 candidates |
+|---|---|---|
+| Indonesian dishes | 29% | 59% |
+| Vegetables and fruit | 68% | 89% |
+
+Dish accuracy is modest, which is why every result is labelled an estimate, shows the runner-up candidates
+and a search box ("Bukan ini?"), and must be confirmed before it is saved.

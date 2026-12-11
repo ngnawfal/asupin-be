@@ -1,6 +1,6 @@
 """Builds the complete scan vocabulary and its embeddings.
 
-Three tiers feed the SigLIP2 zero-shot matcher, each one a label -> prompts entry plus a
+Four tiers feed the SigLIP2 zero-shot matcher, each one a label -> prompts entry plus a
 `food_items` row (the label is `food_items.yolo_label`):
 
 1. `labels.py`          hand-written prompts for the first 43 foods (already in food_items.csv)
@@ -11,9 +11,12 @@ Three tiers feed the SigLIP2 zero-shot matcher, each one a label -> prompts entr
                         dishes (mostly obscure regional ones) LOWERED accuracy (30% -> 28% top-1)
                         and made a junk entry win 9% of photos, so they are not scannable; they
                         stay searchable for corrections (`GET /foods/search`).
+4. `ingredient_prompts.py`  ~150 common ingredients and small items (pakcoy, wortel, tempe mentah,
+                        buah, ikan, kacang ...). Each maps to an EXISTING TKPI row by exact name, so
+                        their nutrition is the official TKPI value and no new data is needed.
 
 Outputs (re-runnable, deterministic):
-  models/text_embeddings.npz   food_labels / food_embs / neg_embs / groups for server.py
+  models/text_embeddings.npz   food_labels / food_embs / neg_embs / groups / bias for server.py
   ../../seed/tkpi_dish_labels.csv   `name,yolo_label` so the seeder can attach tier-3 labels
 
 Usage (from tools/food-detector, with the SigLIP2 text model in models/):
@@ -50,6 +53,10 @@ FAMOUS = re.compile(
 )
 
 MAX_LEN = 64
+# Added to an ingredient label's score. Measured on 173 dish photos + 192 vegetable/fruit photos:
+# without it ingredients win 14% of dish photos; -0.02 restores dish top-5 (53% -> 59%) while
+# ingredients stay at 89% top-5 (92% without).
+INGREDIENT_BIAS = -0.02
 
 
 def slug(name: str) -> str:
@@ -140,10 +147,24 @@ def main() -> None:
                 names_taken |= {r["name"].strip().lower() for r in csv.DictReader(f) if r.get("yolo_label")}
 
     tkpi: list[tuple[str, str, list[str]]] = []
+    ingredient_labels: set[str] = set()
     if not args.no_tkpi:
         tkpi = tkpi_dishes(set(prompts), names_taken)
         for _, label, p in tkpi:
             prompts[label] = p
+        try:
+            from ingredient_prompts import INGREDIENTS
+
+            clash = set(INGREDIENTS) & set(prompts)
+            if clash:
+                raise SystemExit(f"ingredient labels already used: {sorted(clash)}")
+            for label, spec in INGREDIENTS.items():
+                prompts[label] = spec["prompts"]
+                groups[label] = spec["group"]
+                tkpi.append((spec["tkpi"], label, spec["prompts"]))
+                ingredient_labels.add(label)
+        except ModuleNotFoundError:
+            print("ingredient_prompts.py not found: skipping the ingredient tier")
         with (SEED / "tkpi_dish_labels.csv").open("w", encoding="utf-8", newline="") as f:
             w = csv.writer(f, lineterminator="\n")
             w.writerow(["name", "yolo_label"])
@@ -162,16 +183,18 @@ def main() -> None:
         embs.append((mean / max(float(np.linalg.norm(mean)), 1e-8)).astype(np.float32))
     neg = encode_texts(tokenizer, sess, NEGATIVE_PROMPTS)
     group_names = np.array([groups.get(l, "") for l in labels])
+    bias = np.array([INGREDIENT_BIAS if l in ingredient_labels else 0.0 for l in labels], dtype=np.float32)
     np.savez(
         args.out,
         food_labels=np.array(labels),
         food_embs=np.stack(embs),
         neg_embs=neg,
         groups=group_names,
+        bias=bias,
     )
     print(
         f"{len(labels)} labels ({len(FOOD_PROMPTS)} base + {len(labels) - len(FOOD_PROMPTS) - len(tkpi)} curated"
-        f" + {len(tkpi)} TKPI) -> {args.out}"
+        f" + {len(tkpi)} TKPI dishes and ingredients) -> {args.out}"
     )
 
 

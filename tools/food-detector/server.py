@@ -87,11 +87,12 @@ app = FastAPI(title="Asupin Food Detector (SigLIP2 ONNX)")
 _sess: ort.InferenceSession | None = None
 _food_labels: list[str] = []
 _food_embs: np.ndarray | None = None
+_food_bias: np.ndarray | None = None  # per-label score offset (ingredients are nudged down, see build_vocab.py)
 _neg_embs: np.ndarray | None = None
 
 
 def _load_model() -> None:
-    global _sess, _food_labels, _food_embs, _neg_embs
+    global _sess, _food_labels, _food_embs, _food_bias, _neg_embs
     if not VISION_MODEL_PATH.exists():
         raise RuntimeError(f"Vision model not found: {VISION_MODEL_PATH}")
     if not EMBEDDINGS_PATH.exists():
@@ -111,6 +112,7 @@ def _load_model() -> None:
     _food_labels = [str(x) for x in data["food_labels"].tolist()]
     _food_embs = data["food_embs"].astype(np.float32)
     _neg_embs = data["neg_embs"].astype(np.float32)
+    _food_bias = data["bias"].astype(np.float32) if "bias" in data else np.zeros(len(_food_labels), np.float32)
     if "groups" in data:
         # Visual-similarity groups of the curated dishes (see build_vocab.py).
         for label, group in zip(_food_labels, data["groups"].tolist()):
@@ -194,7 +196,7 @@ def _alternatives(scores: np.ndarray, label: str, neg_margin: float) -> list[dic
 
 
 def detect_image(img: Image.Image) -> list[dict]:
-    assert _sess is not None and _food_embs is not None and _neg_embs is not None
+    assert _sess is not None and _food_embs is not None and _food_bias is not None and _neg_embs is not None
     rgb = img.convert("RGB")
     w, h = rgb.size
     batch, meta = _make_crops(rgb)
@@ -203,7 +205,7 @@ def detect_image(img: Image.Image) -> list[dict]:
     norms = np.linalg.norm(out, axis=-1, keepdims=True)
     img_embs = out / np.clip(norms, 1e-8, None)
 
-    food_sims = img_embs @ _food_embs.T  # [C, N_food]
+    food_sims = img_embs @ _food_embs.T + _food_bias  # [C, N_food]
     neg_sims = img_embs @ _neg_embs.T  # [C, N_neg]
 
     # 1. Determine the primary dish from full + center crops.

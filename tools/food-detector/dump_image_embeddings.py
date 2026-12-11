@@ -9,20 +9,22 @@ import numpy as np
 from PIL import Image
 
 import server
-from evaluate import CLASS_KEYWORDS, norm
+from evaluate import CLASS_KEYWORDS, INGREDIENT_KEYWORDS, norm
 
 p = argparse.ArgumentParser()
 p.add_argument("folder", type=Path)
 p.add_argument("out", type=Path)
 p.add_argument("--per-class", type=int, default=6)
+p.add_argument("--set", choices=["dishes", "ingredients"], default="dishes")
 a = p.parse_args()
+KEYS = INGREDIENT_KEYWORDS if a.set == "ingredients" else CLASS_KEYWORDS
 server._load_model()
 meta = json.loads((a.folder / "meta.json").read_text(encoding="utf-8"))
 used = collections.Counter()
 embs, classes, files = [], [], []
 for m in meta:
     cls = norm(m["label"])
-    if cls not in CLASS_KEYWORDS or used[cls] >= a.per_class:
+    if cls not in KEYS or used[cls] >= a.per_class:
         continue
     used[cls] += 1
     rgb = Image.open(a.folder / Path(m["file"]).name).convert("RGB")

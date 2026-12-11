@@ -24,3 +24,157 @@ Rujak aceh,tkpi_rujak_aceh
 "Pempek telur, masakan",tkpi_pempek_telur_masakan
 "Tekwan, masakan",tkpi_tekwan_masakan
 Es krim,tkpi_es_krim
+"Sawi putih / pecai, segar (Pak choi, fresh)",pakcoy
+"Sawi, segar (Chinese mustard, fresh)",sawi_hijau
+"Caisin, segar (Caisin, fresh)",caisim
+"Bayam, segar (Spinach, fresh)",bayam
+"Bayam merah, segar (Spinach, red, fresh)",bayam_merah
+"Kangkung, segar (Kangkong, fresh)",kangkung
+"Selada, segar (Lettuce)",selada
+"Daun singkong, segar (Casava, leaf, fresh)",daun_singkong
+"Daun kelor, segar (Drumstick tree, leaf, fresh)",daun_kelor
+"Daun selasih, segar (Hoary basil, leaf, fresh)",kemangi
+"Daun bawang  merah, segar (Shallot, leaf, fresh)",daun_bawang
+"Seledri, segar (Celery, fresh)",seledri
+Rumput laut (Seaweed),rumput_laut
+"Kool merah,kool putih (Cabbage, fresh)",kol
+"Kool kembang (Cauliflower, fresh/white headed cabbage, fresh)",kembang_kol
+"Taoge, segar (Mung bean, sprout, fresh)",taoge
+"Jamur tiram, segar (Oyster mushroom)",jamur_tiram
+"Jamur merang, segar (Straw mushroom)",jamur_merang
+"Jamur kuping, segar (fungus, earwod, fresh)",jamur_kuping
+"Rebung, segar (Bamboo shoot, fresh)",rebung
+"Wortel, segar (Carrot, fresh)",wortel
+"Lobak, segar (Turnip, fresh)",lobak
+"Bit, segar (Beet, fresh)",bit
+"Bengkuang, segar (Yam bean, fresh)",bengkuang
+"Kentang, segar (Yam, fresh)",kentang
+"Ubi jalar merah, segar (Sweet potato, redish, fresh)",ubi_jalar_merah
+"Ketela pohon/ singkong, segar (Cassava, fresh)",singkong
+"Talas bogor, segar (Taro, bogor, fresh)",talas
+Ketela pohon/singkong kukus,singkong_kukus
+"Ubi jalar, kuning, kukus",ubi_kukus
+Ubi jalar tinta/ kemayung kukus,ubi_ungu_kukus
+"Talas bogor, kukus",talas_kukus
+"Jagung muda, rebus",jagung_rebus
+"Ketimun, segar (Cucumber, fresh)",timun
+"Labu siam, segar (Chayote, fresh)",labu_siam
+"Paria putih, segar (Bitter guard, fresh)",pare
+"Gambas (oyong), segar (Angled loofah, fresh)",oyong
+"Labu kuning, segar (Pumpkin, fresh)",labu_kuning
+"Tomat merah, segar (Tomato, red, fresh)",tomat
+"Terong, segar (Eggplant, fresh)",terong_ungu
+"Jagung muda, kuning, mentah (Corn,baby, yellow, raw)",jagung_manis
+"Jagung muda / semi, segar (Baby corn, fresh)",baby_corn
+"Buncis, segar (Green bean, fresh)",buncis
+"Kacang panjang, segar (Yard-long bean, fresh)",kacang_panjang
+"Kapri muda, segar (Pease, fresh)",kacang_kapri
+"Petai, segar (Stinky bean, fresh)",petai
+"Jengkol, segar (Dogfruit, fresh)",jengkol
+"Nangka muda, segar (Jackfruit, young, fresh)",nangka_muda
+"Jantung pisang, segar (Banana, flower, fresh)",jantung_pisang
+"Cabai merah, segar (Chili papper)",cabai_merah
+"Cabai rawit, segar (Chili papper)",cabai_rawit
+"Cabai hijau, segar (Chili papper)",cabai_hijau
+"Cabai gembor merah, segar (Chili papper)",paprika
+"Bawang merah, segar (Shallot)",bawang_merah
+"Bawang bombay, segar (Onion, fresh)",bawang_bombay
+"Bawang putih, segar (Garlic)",bawang_putih
+"Jahe, segar (Ginger, root)",jahe
+"Kunyit, segar (Turmeric)",kunyit
+"Boros laja (lengkuas), segar (Rhizomes / Galanga)",lengkuas
+"Jeruk manis, segar (orange, fresh)",jeruk_manis
+Jeruk garut-keprok (Mandarin),jeruk_keprok
+"Jeruk nipis, segar (Lime, fresh)",jeruk_nipis
+"Jeruk bali, segar (Pummelo, fresh)",jeruk_bali
+"Lemon, segar (Lemon, fresh)",lemon
+"Apel, segar",apel
+"Kesemek, segar (Persimmons, fresh)",kesemek
+"Jambu biji (Guava, fresh)",jambu_biji
+"Jambu air, segar (Roseapple, fresh)",jambu_air
+"Mangga, segar (Mango, fresh)",mangga
+"Mangga muda, segar (Mango, unripe, fresh)",mangga_muda
+"Semangka, segar (Water melon, fresh)",semangka
+"Melon, segar",melon
+"Pepaya, segar (Papaya, fresh)",pepaya
+"Nanas, segar (Pineapple, fresh)",nanas
+"Salak, segar (snake fruit, fresh)",salak
+"Rambutan, segar (Rambutan)",rambutan
+"Alpukat, segar (Avocado, fresh)",alpukat
+"Durian, segar (Durian, fresh)",durian
+"Nangka masak pohon, segar (Jack fruit, fresh)",nangka
+"Sirsak, segar (Soursop, fresh)",sirsak
+"Manggis, segar (Mangosteen, fresh)",manggis
+"Duku, segar",duku
+"Belimbing, segar (Starfruit, fresh)",belimbing
+"Buah Naga Merah, segar",buah_naga
+"Markisa, segar (Giant Granadilla, fresh)",markisa
+"Tahu, mentah",tahu_putih
+"Tempe kedelai murni, mentah",tempe_mentah
+"Telur ayam ras, segar (Domestic chicken, egg, fresh)",telur_mentah
+"Telur burung puyuh, segar (Quail, egg, fress)",telur_puyuh
+"Ikan bandeng, segar (Milkfish, raw)",ikan_bandeng
+"Ikan tongkol, segar (Tuna, fresh)",ikan_tongkol
+"Ikan oci, kembung, segar (Indian mackerels, fresh)",ikan_kembung
+"Ikan mas, segar (Common carp, fresh)",ikan_mas
+"Ikan mujahir, segar (Mozambique tilapia, fresh)",ikan_mujair
+"Ikan patin, segar (Striped catfish, fresh)",ikan_patin
+"Ikan kakap, segar",ikan_kakap
+"Ikan teri, kering, mentah (Anchovy)",ikan_teri_kering
+Sardines dalam kaleng,sarden_kaleng
+"Udang, segar (Shrimp, fresh)",udang_mentah
+"Cumi-cumi, segar (Squid, fresh)",cumi_mentah
+"Kepiting, segar (Crab, fresh)",kepiting
+"Kerang, segar",kerang
+"Sapi, daging, lemak sedang, segar (Beef, medium fat, fresh)",daging_sapi
+"Ayam, daging, segar (Chicken, meat, fresh)",ayam_mentah
+"Kambing, daging, segar (Goat, meat, fresh)",daging_kambing
+"Bebek (itik), daging, segar (Duck, meat, fresh)",daging_bebek
+"Sapi, liver, segar (Liver, beef, fresh)",hati_sapi
+"Sapi, babat, segar (Tripe, fresh)",babat
+"Sapi, daging, sosis (Worst)",sosis
+"Sapi, daging, kornet",kornet
+"Sapi, abon, asli",abon_sapi
+Ayam suwir,ayam_suwir
+"Beras giling, mentah (Rice, raw)",beras_mentah
+"Beras tumbuk merah, mentah (Rice, brown with husk, raw)",beras_merah
+"Beras hitam, mentah (Rice, raw)",beras_hitam
+"Beras ketan putih tumbuk, mentah (Glutinous rice, white, husk,raw)",beras_ketan
+"Kacang hijau, kering (Mung bean, raw)",kacang_hijau_kering
+"Kacang merah, kering (Kidney bean, kering)",kacang_merah_kering
+"Kacang kedelai, kering (Soya bean, dried)",kacang_kedelai_kering
+Nasi beras merah,nasi_merah
+Nasi jagung,nasi_jagung
+"Ketan putih, matang",ketan_putih
+"Ketan hitam, matang",ketan_hitam
+Mi basah,mie_basah
+Mie kuning rebus,mie_kuning_rebus
+"Bihun, mentah",bihun
+"Makaroni, mentah",makaroni
+Oatmeal instan,oatmeal
+Emping (kerupuk melinjo),emping
+Keripik kentang,keripik_kentang
+Keripik singkong,keripik_singkong
+Keripik tempe,keripik_tempe
+Keripik ubi,keripik_ubi
+"Kacang mete/biji jambu monyet, goreng",kacang_mete
+Kacang tanah rebus dg kulit,kacang_tanah_rebus
+"Kacang kedelai, rebus",kacang_kedelai_rebus
+Kwaci,kuaci
+Biskuit,biskuit
+Pastel,pastel
+Kue sus,kue_sus
+"Coklat manis, batang (Chocolate, bar)",cokelat_batang
+Madu (Honey),madu
+"Gula aren (Sugar, palm)",gula_aren
+Gula putih (Sugar cane),gula_pasir
+Kecap (Soyabean sauce),kecap_manis
+"Saos tomat (Tomato, sauce)",saus_tomat
+Selai kacang,selai_kacang
+Susu UHT,susu_putih
+Susu kental manis,susu_kental_manis
+Susu kedelai,susu_kedelai
+"Yoghurt, segar",yoghurt
+Keju,keju
+Mentega (Margarine),mentega
+"Kopi bubuk instant (Coffee, instant)",kopi_hitam

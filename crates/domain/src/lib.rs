@@ -1,4 +1,5 @@
 //! Pure domain logic: no IO, no async, no dependency on other workspace crates.
+pub mod activity;
 pub mod coverage;
 pub mod crisis;
 pub mod hours;

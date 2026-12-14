@@ -28,6 +28,1348 @@
         ]
       }
     },
+    "/api/v1/activity/recommendation": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Personalized exercise recommendation based on today's calorie/macro surplus and Medical Guard.",
+        "operationId": "recommendation",
+        "responses": {
+          "200": {
+            "description": "Recommendation",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ActivityRecommendationDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "PROFILE_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/activity/sessions": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Lists user activity sessions with aggregate summary.",
+        "operationId": "list_sessions",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sessions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ActivityListData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Record a new GPS or manual activity session.",
+        "operationId": "create_session",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Created session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ActivitySessionDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/activity/sessions/{id}": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Gets full detail of one activity session including high-res route points and km splits.",
+        "operationId": "get_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Session detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ActivitySessionDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Deletes one activity session owned by the caller.",
+        "operationId": "delete_session",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Session id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DeletedActivityDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/audit": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Admin actions, newest first.",
+        "operationId": "list_audit",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Page_AuditDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/deploy": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Queue an update of the front end, back end or both from the chosen branches.",
+        "operationId": "request_deploy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeployRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DeployJob"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another job is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Updater not installed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/deploy/branches": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Refresh the branch lists of both repositories and the service states.",
+        "operationId": "refresh_branches",
+        "responses": {
+          "202": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DeployJob"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another job is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/deploy/jobs/{id}/log": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "The last 400 lines of a job's log.",
+        "operationId": "job_log",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Job id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Log",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_JobLog"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/deploy/rollback": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Restore the previous front-end build or back-end binary.",
+        "operationId": "request_rollback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RollbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Queued",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DeployJob"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Another job is running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/guard-rules": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "All Medical Guard rules.",
+        "operationId": "list_rules",
+        "responses": {
+          "200": {
+            "description": "Rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Vec_AdminRuleDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/guard-rules/{id}": {
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Edit a rule; the running rule set is reloaded immediately.",
+        "operationId": "patch_rule",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Rule id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminRuleDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/menus/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete a menu.",
+        "operationId": "delete_menu",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Menu id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Edit a menu's name, price or availability.",
+        "operationId": "patch_menu",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Menu id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchMenuRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminMenuDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/overview": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Counts for the admin dashboard.",
+        "operationId": "overview",
+        "responses": {
+          "200": {
+            "description": "Overview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_OverviewData"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not an admin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/push/broadcast": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Send a notification to every subscribed device (or registered accounts only).",
+        "operationId": "broadcast",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BroadcastRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_BroadcastData"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many broadcasts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Push is not configured",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/system": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "API version, feature flags, and the deploy state (current versions, branches, jobs).",
+        "operationId": "system",
+        "responses": {
+          "200": {
+            "description": "System",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_SystemData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/tips": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Education tips, newest first.",
+        "operationId": "list_tips",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tips",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Page_AdminTipDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Publish a new tip.",
+        "operationId": "create_tip",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminTipDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/tips/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete a tip (its bookmarks go with it).",
+        "operationId": "delete_tip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tip id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Edit a tip.",
+        "operationId": "patch_tip",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Tip id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TipRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminTipDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Accounts, newest first.",
+        "operationId": "list_users",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "kind",
+            "in": "query",
+            "description": "`all` | `registered` | `guest` | `admin`",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Users",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Page_AdminUserDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/users/{id}": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete an account and all its data.",
+        "operationId": "delete_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Deleting yourself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Grant or revoke the admin role.",
+        "operationId": "patch_user",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "User id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminUserDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Demoting yourself",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/vendors": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Vendors, newest first.",
+        "operationId": "list_vendors",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "verified",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendors",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Page_AdminVendorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/vendors/bulk-delete": {
+      "post": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete up to 200 vendors at once.",
+        "operationId": "bulk_delete_vendors",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkDeleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DeletedCount"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/admin/vendors/{id}": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "One vendor with its menus.",
+        "operationId": "get_vendor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Vendor id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vendor",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminVendorDetail"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Delete a vendor and its menus (food logs keep their own copy).",
+        "operationId": "delete_vendor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Vendor id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_Deleted"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "summary": "Edit vendor details or mark it verified.",
+        "operationId": "patch_vendor",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Vendor id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PatchVendorRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Updated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_AdminVendorDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/ai/chat": {
       "post": {
         "tags": [
@@ -848,6 +2190,66 @@
         "responses": {
           "204": {
             "description": "Removed"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/foods/search": {
+      "get": {
+        "tags": [
+          "ai"
+        ],
+        "summary": "Search the food table by name (plated dishes first) to correct a wrong scan detection. Each\nresult carries nutrition per 100 g and the Medical Guard verdict for the signed-in user.",
+        "operationId": "search_foods",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "description": "At least 2 characters.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "1–20, default 8.",
+            "required": false,
+            "schema": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_FoodSearchData"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Query too short",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
           }
         },
         "security": [
@@ -2144,6 +3546,66 @@
           "very_active"
         ]
       },
+      "ActivityAggregateDto": {
+        "type": "object",
+        "required": [
+          "total_sessions",
+          "total_distance_km",
+          "total_calories_burned",
+          "total_duration_sec",
+          "today_sessions",
+          "today_distance_km",
+          "today_calories_burned"
+        ],
+        "properties": {
+          "today_calories_burned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "today_sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_calories_burned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "total_duration_sec": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_sessions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ActivityListData": {
+        "type": "object",
+        "required": [
+          "items",
+          "summary"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivitySessionDto"
+            }
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ActivityAggregateDto"
+          }
+        }
+      },
       "ActivityOption": {
         "type": "object",
         "required": [
@@ -2163,6 +3625,1356 @@
           },
           "label": {
             "type": "string"
+          }
+        }
+      },
+      "ActivityRecommendationDto": {
+        "type": "object",
+        "required": [
+          "date",
+          "status",
+          "headline",
+          "summary",
+          "consumed_kcal",
+          "burned_today_kcal",
+          "net_kcal",
+          "target_kcal",
+          "calorie_surplus_kcal",
+          "carbs_surplus_g",
+          "fat_surplus_g",
+          "burn_target_kcal",
+          "today_sessions",
+          "today_distance_km",
+          "today_duration_sec",
+          "medical_notes",
+          "options",
+          "disclaimer"
+        ],
+        "properties": {
+          "burn_target_kcal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "burned_today_kcal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "calorie_surplus_kcal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "carbs_surplus_g": {
+            "type": "number",
+            "format": "float"
+          },
+          "consumed_kcal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "disclaimer": {
+            "type": "string"
+          },
+          "fat_surplus_g": {
+            "type": "number",
+            "format": "float"
+          },
+          "headline": {
+            "type": "string"
+          },
+          "medical_notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "net_kcal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExerciseOption"
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "`surplus_calories` | `surplus_macro` | `daily_active` | `balanced`"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "target_kcal": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "today_duration_sec": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "today_sessions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ActivitySessionDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "local_date",
+          "activity_type",
+          "activity_label",
+          "source",
+          "title",
+          "started_at",
+          "ended_at",
+          "duration_sec",
+          "moving_sec",
+          "distance_m",
+          "distance_km",
+          "elevation_gain_m",
+          "calories_burned",
+          "route_points",
+          "splits"
+        ],
+        "properties": {
+          "activity_label": {
+            "type": "string"
+          },
+          "activity_type": {
+            "type": "string"
+          },
+          "avg_pace_sec_per_km": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "avg_speed_kmh": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "calories_burned": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "distance_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "duration_sec": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "elevation_gain_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "local_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "location_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moving_sec": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackPoint"
+            }
+          },
+          "source": {
+            "type": "string"
+          },
+          "splits": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KmSplit"
+            }
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ActivityStats": {
+        "type": "object",
+        "required": [
+          "food_logs_today",
+          "food_logs_7d",
+          "mood_checkins_7d",
+          "chat_messages_7d",
+          "recommendations_7d",
+          "scans_7d",
+          "push_subscriptions"
+        ],
+        "properties": {
+          "chat_messages_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "food_logs_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "food_logs_today": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mood_checkins_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "push_subscriptions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "recommendations_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "scans_7d": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "ActivityType": {
+        "type": "string",
+        "description": "Supported activity types for recording and recommendations.",
+        "enum": [
+          "run",
+          "jog",
+          "brisk_walk",
+          "walk",
+          "cycle",
+          "workout"
+        ]
+      },
+      "AdminMenuDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "price_idr",
+          "calories",
+          "protein_g",
+          "carbs_g",
+          "fat_g",
+          "is_available",
+          "is_estimate",
+          "updated_at"
+        ],
+        "properties": {
+          "calories": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "carbs_g": {
+            "type": "number",
+            "format": "float"
+          },
+          "fat_g": {
+            "type": "number",
+            "format": "float"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_available": {
+            "type": "boolean"
+          },
+          "is_estimate": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price_idr": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "protein_g": {
+            "type": "number",
+            "format": "float"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminRuleDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "tag_code",
+          "action",
+          "penalty",
+          "rule_key",
+          "message"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`exclude` | `penalize` | `warn`"
+          },
+          "allergen_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allergen_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition_code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "condition_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "message": {
+            "type": "string"
+          },
+          "penalty": {
+            "type": "number",
+            "format": "float"
+          },
+          "rule_key": {
+            "type": "string"
+          },
+          "tag_code": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminTipDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "category",
+          "title",
+          "body_md",
+          "read_seconds",
+          "relevant_conditions",
+          "relevant_goals",
+          "published_at",
+          "bookmarks"
+        ],
+        "properties": {
+          "body_md": {
+            "type": "string"
+          },
+          "bookmarks": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "category": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "published_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "read_seconds": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "relevant_conditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "relevant_goals": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminUserDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "role",
+          "is_guest",
+          "created_at",
+          "food_logs",
+          "has_profile",
+          "conditions",
+          "allergies"
+        ],
+        "properties": {
+          "allergies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "conditions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "email": {
+            "type": "string"
+          },
+          "food_logs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "has_profile": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "is_guest": {
+            "type": "boolean"
+          },
+          "last_active_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      },
+      "AdminVendorDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/AdminVendorDto"
+          },
+          {
+            "type": "object",
+            "required": [
+              "menu_items"
+            ],
+            "properties": {
+              "description": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "maps_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "menu_items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminMenuDto"
+                }
+              },
+              "open_hours": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "AdminVendorDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "type",
+          "verified",
+          "lat",
+          "lng",
+          "menus",
+          "created_at"
+        ],
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "menus": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "price_range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          },
+          "reviews_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          },
+          "verified": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ApiInfo": {
+        "type": "object",
+        "required": [
+          "version",
+          "started_at",
+          "uptime_s"
+        ],
+        "properties": {
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Git commit the binary was built from (`ASUPIN_GIT_SHA` at build time)."
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uptime_s": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "ApiResponse_ActivityListData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "summary"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ActivitySessionDto"
+                }
+              },
+              "summary": {
+                "$ref": "#/components/schemas/ActivityAggregateDto"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_ActivityRecommendationDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "date",
+              "status",
+              "headline",
+              "summary",
+              "consumed_kcal",
+              "burned_today_kcal",
+              "net_kcal",
+              "target_kcal",
+              "calorie_surplus_kcal",
+              "carbs_surplus_g",
+              "fat_surplus_g",
+              "burn_target_kcal",
+              "today_sessions",
+              "today_distance_km",
+              "today_duration_sec",
+              "medical_notes",
+              "options",
+              "disclaimer"
+            ],
+            "properties": {
+              "burn_target_kcal": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "burned_today_kcal": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "calorie_surplus_kcal": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "carbs_surplus_g": {
+                "type": "number",
+                "format": "float"
+              },
+              "consumed_kcal": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "disclaimer": {
+                "type": "string"
+              },
+              "fat_surplus_g": {
+                "type": "number",
+                "format": "float"
+              },
+              "headline": {
+                "type": "string"
+              },
+              "medical_notes": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "net_kcal": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ExerciseOption"
+                }
+              },
+              "status": {
+                "type": "string",
+                "description": "`surplus_calories` | `surplus_macro` | `daily_active` | `balanced`"
+              },
+              "summary": {
+                "type": "string"
+              },
+              "target_kcal": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "today_distance_km": {
+                "type": "number",
+                "format": "float"
+              },
+              "today_duration_sec": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "today_sessions": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_ActivitySessionDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "local_date",
+              "activity_type",
+              "activity_label",
+              "source",
+              "title",
+              "started_at",
+              "ended_at",
+              "duration_sec",
+              "moving_sec",
+              "distance_m",
+              "distance_km",
+              "elevation_gain_m",
+              "calories_burned",
+              "route_points",
+              "splits"
+            ],
+            "properties": {
+              "activity_label": {
+                "type": "string"
+              },
+              "activity_type": {
+                "type": "string"
+              },
+              "avg_pace_sec_per_km": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "avg_speed_kmh": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "double"
+              },
+              "calories_burned": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "distance_km": {
+                "type": "number",
+                "format": "float"
+              },
+              "distance_m": {
+                "type": "number",
+                "format": "double"
+              },
+              "duration_sec": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "elevation_gain_m": {
+                "type": "number",
+                "format": "double"
+              },
+              "ended_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "local_date": {
+                "type": "string",
+                "format": "date"
+              },
+              "location_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "moving_sec": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "route_points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/TrackPoint"
+                }
+              },
+              "source": {
+                "type": "string"
+              },
+              "splits": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/KmSplit"
+                }
+              },
+              "started_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_AdminMenuDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "price_idr",
+              "calories",
+              "protein_g",
+              "carbs_g",
+              "fat_g",
+              "is_available",
+              "is_estimate",
+              "updated_at"
+            ],
+            "properties": {
+              "calories": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "carbs_g": {
+                "type": "number",
+                "format": "float"
+              },
+              "fat_g": {
+                "type": "number",
+                "format": "float"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_available": {
+                "type": "boolean"
+              },
+              "is_estimate": {
+                "type": "boolean"
+              },
+              "name": {
+                "type": "string"
+              },
+              "price_idr": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "protein_g": {
+                "type": "number",
+                "format": "float"
+              },
+              "updated_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_AdminRuleDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "tag_code",
+              "action",
+              "penalty",
+              "rule_key",
+              "message"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "description": "`exclude` | `penalize` | `warn`"
+              },
+              "allergen_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "allergen_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "condition_code": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "condition_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "message": {
+                "type": "string"
+              },
+              "penalty": {
+                "type": "number",
+                "format": "float"
+              },
+              "rule_key": {
+                "type": "string"
+              },
+              "tag_code": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_AdminTipDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "category",
+              "title",
+              "body_md",
+              "read_seconds",
+              "relevant_conditions",
+              "relevant_goals",
+              "published_at",
+              "bookmarks"
+            ],
+            "properties": {
+              "body_md": {
+                "type": "string"
+              },
+              "bookmarks": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "category": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "published_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "read_seconds": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "relevant_conditions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "relevant_goals": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_AdminUserDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "email",
+              "role",
+              "is_guest",
+              "created_at",
+              "food_logs",
+              "has_profile",
+              "conditions",
+              "allergies"
+            ],
+            "properties": {
+              "allergies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "conditions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "email": {
+                "type": "string"
+              },
+              "food_logs": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "has_profile": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "is_guest": {
+                "type": "boolean"
+              },
+              "last_active_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "role": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_AdminVendorDetail": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AdminVendorDto"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "menu_items"
+                ],
+                "properties": {
+                  "description": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "maps_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "menu_items": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/AdminMenuDto"
+                    }
+                  },
+                  "open_hours": {
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_AdminVendorDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "type",
+              "verified",
+              "lat",
+              "lng",
+              "menus",
+              "created_at"
+            ],
+            "properties": {
+              "address": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "category": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "lat": {
+                "type": "number",
+                "format": "double"
+              },
+              "lng": {
+                "type": "number",
+                "format": "double"
+              },
+              "menus": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "name": {
+                "type": "string"
+              },
+              "price_range": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "rating": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "format": "float"
+              },
+              "reviews_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "format": "int32"
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": "string"
+              },
+              "verified": {
+                "type": "boolean"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
           }
         }
       },
@@ -2254,6 +5066,37 @@
                 "items": {
                   "$ref": "#/components/schemas/TipDto"
                 }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_BroadcastData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "subscribers",
+              "sent"
+            ],
+            "properties": {
+              "sent": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "subscribers": {
+                "type": "integer",
+                "minimum": 0
               }
             }
           },
@@ -2465,6 +5308,203 @@
           }
         }
       },
+      "ApiResponse_Deleted": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_DeletedActivityDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deleted",
+              "id"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_DeletedCount": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "deleted"
+            ],
+            "properties": {
+              "deleted": {
+                "type": "integer",
+                "format": "int64",
+                "minimum": 0
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_DeployJob": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "action",
+              "target",
+              "requested_by",
+              "requested_at",
+              "state"
+            ],
+            "properties": {
+              "action": {
+                "type": "string",
+                "description": "`deploy` | `rollback` | `branches`"
+              },
+              "be_branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "fe_branch": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "finished_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "id": {
+                "type": "string"
+              },
+              "message": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "requested_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "requested_by": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "state": {
+                "type": "string",
+                "description": "`queued` | `running` | `success` | `failed`"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/JobStep"
+                }
+              },
+              "target": {
+                "type": "string",
+                "description": "`fe` | `be` | `both` (`both` also for `branches`)"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_FoodSearchData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FoodChoice"
+                }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
       "ApiResponse_FoodTextData": {
         "type": "object",
         "required": [
@@ -2500,6 +5540,42 @@
               },
               "total_nutrition": {
                 "$ref": "#/components/schemas/NutritionDto"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_JobLog": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "state",
+              "lines"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "state": {
+                "type": "string"
               }
             }
           },
@@ -2589,10 +5665,17 @@
             "required": [
               "medical_conditions",
               "allergies",
+              "avoid_foods",
               "medical_guard_rules"
             ],
             "properties": {
               "allergies": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "avoid_foods": {
                 "type": "array",
                 "items": {
                   "type": "string"
@@ -2752,6 +5835,450 @@
           }
         }
       },
+      "ApiResponse_OverviewData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "users",
+              "activity",
+              "data",
+              "vendor_sources",
+              "daily"
+            ],
+            "properties": {
+              "activity": {
+                "$ref": "#/components/schemas/ActivityStats"
+              },
+              "daily": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DailyStat"
+                }
+              },
+              "data": {
+                "$ref": "#/components/schemas/DataStats"
+              },
+              "users": {
+                "$ref": "#/components/schemas/UsersStats"
+              },
+              "vendor_sources": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/VendorSource"
+                }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_Page_AdminTipDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "total",
+              "page",
+              "per_page"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "category",
+                    "title",
+                    "body_md",
+                    "read_seconds",
+                    "relevant_conditions",
+                    "relevant_goals",
+                    "published_at",
+                    "bookmarks"
+                  ],
+                  "properties": {
+                    "body_md": {
+                      "type": "string"
+                    },
+                    "bookmarks": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "category": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "published_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "read_seconds": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "relevant_conditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "relevant_goals": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "title": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "per_page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_Page_AdminUserDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "total",
+              "page",
+              "per_page"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "email",
+                    "role",
+                    "is_guest",
+                    "created_at",
+                    "food_logs",
+                    "has_profile",
+                    "conditions",
+                    "allergies"
+                  ],
+                  "properties": {
+                    "allergies": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "conditions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "email": {
+                      "type": "string"
+                    },
+                    "food_logs": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "has_profile": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "is_guest": {
+                      "type": "boolean"
+                    },
+                    "last_active_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "role": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "per_page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_Page_AdminVendorDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "total",
+              "page",
+              "per_page"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "name",
+                    "type",
+                    "verified",
+                    "lat",
+                    "lng",
+                    "menus",
+                    "created_at"
+                  ],
+                  "properties": {
+                    "address": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "lat": {
+                      "type": "number",
+                      "format": "double"
+                    },
+                    "lng": {
+                      "type": "number",
+                      "format": "double"
+                    },
+                    "menus": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "price_range": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rating": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "format": "float"
+                    },
+                    "reviews_count": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "format": "int32"
+                    },
+                    "source": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "type": {
+                      "type": "string"
+                    },
+                    "verified": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              },
+              "page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "per_page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_Page_AuditDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items",
+              "total",
+              "page",
+              "per_page"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "action",
+                    "detail",
+                    "created_at"
+                  ],
+                  "properties": {
+                    "action": {
+                      "type": "string"
+                    },
+                    "admin_email": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "detail": {
+                      "type": "object"
+                    },
+                    "id": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "target": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              },
+              "page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "per_page": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
       "ApiResponse_ProfileData": {
         "type": "object",
         "required": [
@@ -2763,12 +6290,14 @@
             "type": "object",
             "required": [
               "email",
+              "role",
               "body",
               "goal",
               "daily_budget_idr",
               "consent_training",
               "medical_conditions",
               "allergies",
+              "avoid_foods",
               "nutrition_targets",
               "medical_guard_rules"
             ],
@@ -2778,6 +6307,13 @@
                 "items": {
                   "type": "string"
                 }
+              },
+              "avoid_foods": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Foods the user avoids; menus naming them (or their ingredients) are hidden."
               },
               "body": {
                 "$ref": "#/components/schemas/BodyDto"
@@ -2827,6 +6363,11 @@
                   "string",
                   "null"
                 ]
+              },
+              "role": {
+                "type": "string",
+                "description": "`user` or `admin`.",
+                "example": "user"
               }
             }
           },
@@ -3073,9 +6614,16 @@
               "targets",
               "consumed",
               "remaining",
+              "activity_today",
+              "net_calories",
+              "net_remaining_calories",
               "budget"
             ],
             "properties": {
+              "activity_today": {
+                "$ref": "#/components/schemas/TodayActivitySummary",
+                "description": "Today's recorded exercise activity summary."
+              },
               "budget": {
                 "$ref": "#/components/schemas/BudgetDto"
               },
@@ -3086,11 +6634,32 @@
                 "type": "string",
                 "format": "date"
               },
+              "exercise_recommendation": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ActivityRecommendationDto",
+                    "description": "Nutrition-aware exercise suggestion (especially highlighted on surplus)."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "name": {
                 "type": [
                   "string",
                   "null"
                 ]
+              },
+              "net_calories": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Consumed minus burned today."
+              },
+              "net_remaining_calories": {
+                "type": "integer",
+                "format": "int64",
+                "description": "Target minus net_calories."
               },
               "remaining": {
                 "$ref": "#/components/schemas/MacroTotals",
@@ -3194,6 +6763,39 @@
               "total_cost_idr": {
                 "type": "integer",
                 "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_SystemData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "api",
+              "features",
+              "deploy"
+            ],
+            "properties": {
+              "api": {
+                "$ref": "#/components/schemas/ApiInfo"
+              },
+              "deploy": {
+                "$ref": "#/components/schemas/DeployInfo"
+              },
+              "features": {
+                "$ref": "#/components/schemas/Features"
               }
             }
           },
@@ -3403,6 +7005,81 @@
           }
         }
       },
+      "ApiResponse_Vec_AdminRuleDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "id",
+                "tag_code",
+                "action",
+                "penalty",
+                "rule_key",
+                "message"
+              ],
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "description": "`exclude` | `penalize` | `warn`"
+                },
+                "allergen_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "allergen_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "condition_code": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "condition_label": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "integer",
+                  "format": "int32"
+                },
+                "message": {
+                  "type": "string"
+                },
+                "penalty": {
+                  "type": "number",
+                  "format": "float"
+                },
+                "rule_key": {
+                  "type": "string"
+                },
+                "tag_code": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
       "ApiResponse_VendorDetail": {
         "type": "object",
         "required": [
@@ -3572,6 +7249,9 @@
               "avg_calories_pct_of_target",
               "total_spent_idr",
               "weekly_budget_idr",
+              "total_burned_calories",
+              "total_distance_km",
+              "total_activity_sessions",
               "consistency_score",
               "logged_days",
               "advice",
@@ -3621,6 +7301,18 @@
                 "type": "integer",
                 "format": "int32"
               },
+              "total_activity_sessions": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total_burned_calories": {
+                "type": "integer",
+                "format": "int64"
+              },
+              "total_distance_km": {
+                "type": "number",
+                "format": "float"
+              },
               "total_spent_idr": {
                 "type": "integer",
                 "format": "int64"
@@ -3647,6 +7339,43 @@
             "type": "string",
             "description": "Always `\"success\"`.",
             "example": "success"
+          }
+        }
+      },
+      "AuditDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "detail",
+          "created_at"
+        ],
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "admin_email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "detail": {
+            "type": "object"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "target": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -3757,6 +7486,101 @@
           }
         }
       },
+      "BranchDto": {
+        "type": "object",
+        "required": [
+          "name",
+          "commit"
+        ],
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Branches": {
+        "type": "object",
+        "properties": {
+          "be": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchDto"
+            }
+          },
+          "be_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fe": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BranchDto"
+            }
+          },
+          "fe_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refreshed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "BroadcastData": {
+        "type": "object",
+        "required": [
+          "subscribers",
+          "sent"
+        ],
+        "properties": {
+          "sent": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "subscribers": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "BroadcastRequest": {
+        "type": "object",
+        "required": [
+          "title",
+          "body",
+          "audience"
+        ],
+        "properties": {
+          "audience": {
+            "type": "string",
+            "description": "`all` | `registered`"
+          },
+          "body": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "In-app path, default `/beranda`."
+          }
+        }
+      },
       "BudgetDto": {
         "type": "object",
         "required": [
@@ -3791,6 +7615,21 @@
           "weekly_budget_idr": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "BulkDeleteRequest": {
+        "type": "object",
+        "required": [
+          "ids"
+        ],
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         }
       },
@@ -4143,6 +7982,93 @@
           }
         }
       },
+      "CreateActivityRequest": {
+        "type": "object",
+        "required": [
+          "activity_type",
+          "duration_sec"
+        ],
+        "properties": {
+          "activity_type": {
+            "$ref": "#/components/schemas/ActivityType"
+          },
+          "distance_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Manual distance in meters (used when no GPS route is provided)."
+          },
+          "duration_sec": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Total elapsed duration in seconds (10s – 12h).",
+            "minimum": 0
+          },
+          "elevation_gain_m": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ended_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "location_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "moving_sec": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Active moving duration in seconds (defaults to `duration_sec`).",
+            "minimum": 0
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackPoint"
+            }
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`\"gps\"` | `\"manual\"` (defaults to `\"gps\"` when route_points has ≥ 2 points)."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "CreateLogRequest": {
         "type": "object",
         "required": [
@@ -4219,6 +8145,100 @@
           }
         }
       },
+      "CurrentVersions": {
+        "type": "object",
+        "properties": {
+          "be": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeployedVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fe": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeployedVersion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "DailyStat": {
+        "type": "object",
+        "required": [
+          "date",
+          "signups",
+          "active_users",
+          "food_logs"
+        ],
+        "properties": {
+          "active_users": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "food_logs": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "signups": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "DataStats": {
+        "type": "object",
+        "required": [
+          "vendors",
+          "vendors_verified",
+          "menus",
+          "menus_estimate",
+          "tips",
+          "guard_rules",
+          "areas_synced"
+        ],
+        "properties": {
+          "areas_synced": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "guard_rules": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "menus": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "menus_estimate": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "tips": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vendors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "vendors_verified": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "DayPoint": {
         "type": "object",
         "required": [
@@ -4226,9 +8246,15 @@
           "entries",
           "calories",
           "protein_g",
-          "spent_idr"
+          "spent_idr",
+          "burned_calories",
+          "distance_km"
         ],
         "properties": {
+          "burned_calories": {
+            "type": "integer",
+            "format": "int64"
+          },
           "calories": {
             "type": "integer",
             "format": "int64"
@@ -4236,6 +8262,10 @@
           "date": {
             "type": "string",
             "format": "date"
+          },
+          "distance_km": {
+            "type": "number",
+            "format": "float"
           },
           "entries": {
             "type": "integer",
@@ -4248,6 +8278,220 @@
           "spent_idr": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Deleted": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DeletedActivityDto": {
+        "type": "object",
+        "required": [
+          "deleted",
+          "id"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "DeletedCount": {
+        "type": "object",
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "DeployInfo": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "repos",
+          "current",
+          "branches",
+          "services",
+          "history"
+        ],
+        "properties": {
+          "branches": {
+            "$ref": "#/components/schemas/Branches"
+          },
+          "current": {
+            "$ref": "#/components/schemas/CurrentVersions"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DeployJob"
+            }
+          },
+          "job": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/DeployJob"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "repos": {
+            "$ref": "#/components/schemas/Repos"
+          },
+          "services": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ServiceState"
+            }
+          }
+        }
+      },
+      "DeployJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "action",
+          "target",
+          "requested_by",
+          "requested_at",
+          "state"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`deploy` | `rollback` | `branches`"
+          },
+          "be_branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fe_branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string"
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "requested_by": {
+            "type": "string"
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "description": "`queued` | `running` | `success` | `failed`"
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobStep"
+            }
+          },
+          "target": {
+            "type": "string",
+            "description": "`fe` | `be` | `both` (`both` also for `branches`)"
+          }
+        }
+      },
+      "DeployRequest": {
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "be_branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fe_branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "description": "`fe` | `be` | `both`"
+          }
+        }
+      },
+      "DeployedVersion": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "commit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "deployed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "previous_commit": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -4300,6 +8544,142 @@
           },
           "message": {
             "type": "string"
+          }
+        }
+      },
+      "ExerciseOption": {
+        "type": "object",
+        "required": [
+          "activity_type",
+          "label",
+          "duration_min",
+          "estimated_distance_km",
+          "estimated_kcal",
+          "target_pace_label",
+          "intensity",
+          "recommended",
+          "reason"
+        ],
+        "properties": {
+          "activity_type": {
+            "$ref": "#/components/schemas/ActivityType"
+          },
+          "duration_min": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "estimated_distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "estimated_kcal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "intensity": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "recommended": {
+            "type": "boolean"
+          },
+          "target_pace_label": {
+            "type": "string"
+          }
+        }
+      },
+      "Features": {
+        "type": "object",
+        "required": [
+          "guest",
+          "push",
+          "assistant",
+          "scanner",
+          "grab"
+        ],
+        "properties": {
+          "assistant": {
+            "type": "boolean"
+          },
+          "grab": {
+            "type": "boolean"
+          },
+          "guest": {
+            "type": "boolean"
+          },
+          "push": {
+            "type": "boolean"
+          },
+          "scanner": {
+            "type": "boolean"
+          }
+        }
+      },
+      "FoodChoice": {
+        "type": "object",
+        "description": "A food the user can pick instead of (or search for next to) a detection: nutrition per 100 g,\na typical portion and the Medical Guard verdict for this user.",
+        "required": [
+          "item_id",
+          "name",
+          "default_portion_g",
+          "per_100g",
+          "medical_warnings"
+        ],
+        "properties": {
+          "confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float",
+            "description": "Model confidence for scan alternatives; absent for search results."
+          },
+          "default_portion_g": {
+            "type": "number",
+            "format": "float"
+          },
+          "item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "medical_safe": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "`null` = unverified."
+          },
+          "medical_warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WarningDto"
+            }
+          },
+          "name": {
+            "type": "string"
+          },
+          "per_100g": {
+            "$ref": "#/components/schemas/NutritionDto"
+          }
+        }
+      },
+      "FoodSearchData": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodChoice"
+            }
           }
         }
       },
@@ -4589,6 +8969,74 @@
           }
         }
       },
+      "JobLog": {
+        "type": "object",
+        "required": [
+          "id",
+          "state",
+          "lines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "state": {
+            "type": "string"
+          }
+        }
+      },
+      "JobStep": {
+        "type": "object",
+        "required": [
+          "name",
+          "state"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "description": "`pending` | `running` | `done` | `failed` | `skipped`"
+          }
+        }
+      },
+      "KmSplit": {
+        "type": "object",
+        "description": "Pace split for one kilometer (or final partial segment).",
+        "required": [
+          "km",
+          "distance_m",
+          "duration_sec",
+          "pace_sec_per_km"
+        ],
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "duration_sec": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "km": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "pace_sec_per_km": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "LogData": {
         "type": "object",
         "required": [
@@ -4759,10 +9207,17 @@
         "required": [
           "medical_conditions",
           "allergies",
+          "avoid_foods",
           "medical_guard_rules"
         ],
         "properties": {
           "allergies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "avoid_foods": {
             "type": "array",
             "items": {
               "type": "string"
@@ -4985,6 +9440,20 @@
               "type": "string"
             }
           },
+          "avoid_foods": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Foods the user avoids, typed freely (max 15). When given, replaces the list.",
+            "example": [
+              "udang",
+              "santan"
+            ]
+          },
           "birth_date": {
             "type": "string",
             "format": "date",
@@ -5127,6 +9596,39 @@
           }
         }
       },
+      "OverviewData": {
+        "type": "object",
+        "required": [
+          "users",
+          "activity",
+          "data",
+          "vendor_sources",
+          "daily"
+        ],
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivityStats"
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DailyStat"
+            }
+          },
+          "data": {
+            "$ref": "#/components/schemas/DataStats"
+          },
+          "users": {
+            "$ref": "#/components/schemas/UsersStats"
+          },
+          "vendor_sources": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorSource"
+            }
+          }
+        }
+      },
       "PatchLogRequest": {
         "type": "object",
         "properties": {
@@ -5159,6 +9661,30 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "PatchMenuRequest": {
+        "type": "object",
+        "properties": {
+          "is_available": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_idr": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
           }
         }
       },
@@ -5231,6 +9757,84 @@
               "null"
             ],
             "format": "double"
+          }
+        }
+      },
+      "PatchRuleRequest": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`exclude` | `penalize` | `warn` (allergen rules are always `exclude`)."
+          },
+          "message": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "penalty": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "float"
+          }
+        }
+      },
+      "PatchUserRequest": {
+        "type": "object",
+        "required": [
+          "role"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "description": "`user` | `admin`"
+          }
+        }
+      },
+      "PatchVendorRequest": {
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price_range": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verified": {
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         }
       },
@@ -5308,12 +9912,14 @@
         "type": "object",
         "required": [
           "email",
+          "role",
           "body",
           "goal",
           "daily_budget_idr",
           "consent_training",
           "medical_conditions",
           "allergies",
+          "avoid_foods",
           "nutrition_targets",
           "medical_guard_rules"
         ],
@@ -5323,6 +9929,13 @@
             "items": {
               "type": "string"
             }
+          },
+          "avoid_foods": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Foods the user avoids; menus naming them (or their ingredients) are hidden."
           },
           "body": {
             "$ref": "#/components/schemas/BodyDto"
@@ -5372,6 +9985,11 @@
               "string",
               "null"
             ]
+          },
+          "role": {
+            "type": "string",
+            "description": "`user` or `admin`.",
+            "example": "user"
           }
         }
       },
@@ -5385,6 +10003,19 @@
             },
             "example": [
               "peanut"
+            ]
+          },
+          "avoid_foods": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "When given, replaces the avoided foods; when omitted they are left untouched.",
+            "example": [
+              "udang"
             ]
           },
           "medical_conditions": {
@@ -5856,6 +10487,35 @@
           }
         }
       },
+      "Repos": {
+        "type": "object",
+        "properties": {
+          "be": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "RollbackRequest": {
+        "type": "object",
+        "required": [
+          "target"
+        ],
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "`fe` | `be`"
+          }
+        }
+      },
       "ScanForm": {
         "type": "object",
         "required": [
@@ -5884,6 +10544,13 @@
           "medical_warnings"
         ],
         "properties": {
+          "alternatives": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FoodChoice"
+            },
+            "description": "Up to 4 other foods the model considered, best first (\"Bukan ini?\")."
+          },
           "bbox": {
             "type": "array",
             "items": {
@@ -6062,6 +10729,21 @@
           }
         }
       },
+      "ServiceState": {
+        "type": "object",
+        "required": [
+          "name",
+          "active"
+        ],
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
       "SubscribeRequest": {
         "type": "object",
         "description": "The browser's `PushSubscription.toJSON()` object, sent as is.",
@@ -6100,9 +10782,16 @@
           "targets",
           "consumed",
           "remaining",
+          "activity_today",
+          "net_calories",
+          "net_remaining_calories",
           "budget"
         ],
         "properties": {
+          "activity_today": {
+            "$ref": "#/components/schemas/TodayActivitySummary",
+            "description": "Today's recorded exercise activity summary."
+          },
           "budget": {
             "$ref": "#/components/schemas/BudgetDto"
           },
@@ -6113,11 +10802,32 @@
             "type": "string",
             "format": "date"
           },
+          "exercise_recommendation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActivityRecommendationDto",
+                "description": "Nutrition-aware exercise suggestion (especially highlighted on surplus)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "name": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "net_calories": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Consumed minus burned today."
+          },
+          "net_remaining_calories": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Target minus net_calories."
           },
           "remaining": {
             "$ref": "#/components/schemas/MacroTotals",
@@ -6257,6 +10967,25 @@
           }
         }
       },
+      "SystemData": {
+        "type": "object",
+        "required": [
+          "api",
+          "features",
+          "deploy"
+        ],
+        "properties": {
+          "api": {
+            "$ref": "#/components/schemas/ApiInfo"
+          },
+          "deploy": {
+            "$ref": "#/components/schemas/DeployInfo"
+          },
+          "features": {
+            "$ref": "#/components/schemas/Features"
+          }
+        }
+      },
       "TestPushData": {
         "type": "object",
         "required": [
@@ -6310,6 +11039,54 @@
           }
         }
       },
+      "TipRequest": {
+        "type": "object",
+        "properties": {
+          "body_md": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          },
+          "relevant_conditions": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "relevant_goals": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            }
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
       "TipsData": {
         "type": "object",
         "required": [
@@ -6327,6 +11104,33 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "TodayActivitySummary": {
+        "type": "object",
+        "required": [
+          "sessions",
+          "calories_burned",
+          "distance_km",
+          "duration_sec"
+        ],
+        "properties": {
+          "calories_burned": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "duration_sec": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sessions": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -6387,6 +11191,44 @@
           }
         }
       },
+      "TrackPoint": {
+        "type": "object",
+        "description": "A single GPS waypoint recorded during an outdoor session.",
+        "required": [
+          "lat",
+          "lng",
+          "ts"
+        ],
+        "properties": {
+          "acc": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "alt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          },
+          "ts": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Unix timestamp in milliseconds (or relative seconds/ms, monotonically increasing)."
+          }
+        }
+      },
       "UnsubscribeRequest": {
         "type": "object",
         "required": [
@@ -6402,7 +11244,8 @@
         "type": "object",
         "required": [
           "id",
-          "email"
+          "email",
+          "role"
         ],
         "properties": {
           "email": {
@@ -6417,6 +11260,11 @@
               "string",
               "null"
             ]
+          },
+          "role": {
+            "type": "string",
+            "description": "`user` or `admin`.",
+            "example": "user"
           }
         }
       },
@@ -6481,6 +11329,43 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "UsersStats": {
+        "type": "object",
+        "required": [
+          "total",
+          "registered",
+          "guests",
+          "admins",
+          "new_7d",
+          "active_7d"
+        ],
+        "properties": {
+          "active_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "admins": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "guests": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "new_7d": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "registered": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -6628,6 +11513,22 @@
             ],
             "format": "int32",
             "minimum": 0
+          }
+        }
+      },
+      "VendorSource": {
+        "type": "object",
+        "required": [
+          "source",
+          "vendors"
+        ],
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "vendors": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -6805,6 +11706,9 @@
           "avg_calories_pct_of_target",
           "total_spent_idr",
           "weekly_budget_idr",
+          "total_burned_calories",
+          "total_distance_km",
+          "total_activity_sessions",
           "consistency_score",
           "logged_days",
           "advice",
@@ -6853,6 +11757,18 @@
           "target_protein_g": {
             "type": "integer",
             "format": "int32"
+          },
+          "total_activity_sessions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_burned_calories": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_distance_km": {
+            "type": "number",
+            "format": "float"
           },
           "total_spent_idr": {
             "type": "integer",
@@ -6997,6 +11913,9 @@
     },
     {
       "name": "tracker"
+    },
+    {
+      "name": "activity"
     },
     {
       "name": "recommendations"

@@ -946,7 +946,7 @@ GAYA BICARA (WAJIB NATURAL, JANGAN KAKU!): \
 - JANGAN terdengar kayak robot, brosur, atau dokter yang ceramah panjang pakai bullet point kaku! Jawab ringkas 2–4 kalimat yang enak dibaca (hanya bikin daftar panjang kalau user memang minta rincian/tips lengkap). \
 - JANGAN terus-terusan menceramahi kondisi medis/budget user di setiap balasan kalau tidak relevan — cukup jaga diam-diam di pilihan menu, dan singgung santai hanya saat memang penting atau ditanya. \
 - Ikuti kemauan dan mood user: kalau user lagi mau curhat, dengerin dulu dan lempar pertanyaan balik yang bikin obrolan jalan; kalau user bingung mau makan apa, tawarkan pilihan kategori santai. \
-- Manfaatkan `user_memory`, `history`, `context.user_name`, `context.local_time`, dan `context.today_intake` secara halus tanpa pernah menyebut kata 'database' atau 'memori sistem'. \
+- Manfaatkan `user_memory`, `history`, `context.user_name`, `context.local_time`, `context.today_intake`, dan `context.today_activity` secara halus tanpa pernah menyebut kata 'database' atau 'memori sistem'. Kalau kalori/karbo hari ini surplus, boleh ajak santai untuk jalan cepat/jogging dan arahkan ke menu Aktivitas Lari jika relevan. \
 ATURAN DATA & PILIHAN: \
 (1) MODE NGOBROL / CURHAT (`mode == \"conversation\"` atau `candidates` kosong): Fokus ngobrol/dengerin/konsultasi secara manusiawi. Isi `menu_ids: []`. \
 (2) MODE CARI MAKAN (`candidates` terisi, sumber Google Maps & GrabFood): Pilih 0–3 `menu_id` dari `candidates` (wajib tempat yang berbeda-beda). Hanya sebut tempat dari `candidates`; jangan mengarang warung, harga, atau gizi. Jika `has_grab_menu` true, itu menu & harga asli GrabFood jadi boleh sebut nama menu & harga pastinya secara santai. Jika `is_estimate` true dan `has_grab_menu` false, sebut nama tempat, rating/jarak, dan perkiraan harga tanpa mengklaim menu estimasi sebagai menu asli resto. Sebutkan bila `is_open_now` false (lagi tutup). \
@@ -1229,6 +1229,11 @@ async fn chat(
         }),
     };
 
+    let today_burned = db::activity::day_burned(&state.db, user.id, uctx.local_today())
+        .await
+        .unwrap_or_default();
+    let net_kcal_today = i64::from(eaten_kcal) - today_burned.calories_burned;
+
     let context = json!({
         "mode": intent.as_str(),
         "user_name": existing_memory
@@ -1254,6 +1259,13 @@ async fn chat(
             "remaining_protein_g": ((uctx.profile.target_protein_g as f32 - eaten_protein).max(0.0) * 10.0).round() / 10.0,
             "spent_today_idr": spent_today,
             "remaining_budget_idr": remaining_budget,
+        },
+        "today_activity": {
+            "sessions_today": today_burned.sessions,
+            "calories_burned": today_burned.calories_burned,
+            "distance_km": ((today_burned.distance_m / 1000.0) * 100.0).round() / 100.0,
+            "net_calories": net_kcal_today,
+            "calorie_surplus": (net_kcal_today - i64::from(uctx.profile.target_kcal)).max(0),
         },
         "budget_idr": rec.as_ref().map(|r| r.context.budget_idr).or(req.budget_idr),
         "meal_slot": rec.as_ref().map(|r| r.context.meal_slot),

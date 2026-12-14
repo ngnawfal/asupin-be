@@ -35,6 +35,8 @@ pub struct DayPoint {
     pub calories: i64,
     pub protein_g: f32,
     pub spent_idr: i64,
+    pub burned_calories: i64,
+    pub distance_km: f32,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -50,6 +52,9 @@ pub struct WeeklyReport {
     pub avg_calories_pct_of_target: i32,
     pub total_spent_idr: i64,
     pub weekly_budget_idr: i64,
+    pub total_burned_calories: i64,
+    pub total_distance_km: f32,
+    pub total_activity_sessions: i64,
     /// % of days with ≥ 2 entries and calories within ±15 % of target.
     pub consistency_score: i32,
     pub logged_days: u32,
@@ -123,6 +128,10 @@ async fn weekly(
     });
     let week_end = week_start + ChronoDuration::days(6);
     let rows = db::tracker::daily_totals(&state.db, user.id, week_start, week_end).await?;
+    let burned_rows = db::activity::daily_burned(&state.db, user.id, week_start, week_end).await?;
+    let total_burned_calories: i64 = burned_rows.iter().map(|b| b.calories_burned).sum();
+    let total_distance_m: f64 = burned_rows.iter().map(|b| b.distance_m).sum();
+    let total_activity_sessions: i64 = burned_rows.iter().map(|b| b.sessions).sum();
     let stats: Vec<DayStat> = rows
         .iter()
         .filter_map(|r| {
@@ -167,12 +176,16 @@ async fn weekly(
         days: rows
             .iter()
             .filter_map(|r| {
+                let d = r.local_date?;
+                let b = burned_rows.iter().find(|x| x.local_date == Some(d));
                 Some(DayPoint {
-                    date: r.local_date?,
+                    date: d,
                     entries: r.entries,
                     calories: r.calories,
                     protein_g: r1(r.protein_g as f32),
                     spent_idr: r.spent_idr,
+                    burned_calories: b.map_or(0, |x| x.calories_burned),
+                    distance_km: r1((b.map_or(0.0, |x| x.distance_m) / 1000.0) as f32),
                 })
             })
             .collect(),
@@ -184,6 +197,9 @@ async fn weekly(
             .round() as i32,
         total_spent_idr: s.total_spent_idr,
         weekly_budget_idr: weekly_budget,
+        total_burned_calories,
+        total_distance_km: r1((total_distance_m / 1000.0) as f32),
+        total_activity_sessions,
         consistency_score: s.consistency_score.round() as i32,
         logged_days: s.logged_days,
         advice: advice(&s, f64::from(p.target_kcal), weekly_budget),

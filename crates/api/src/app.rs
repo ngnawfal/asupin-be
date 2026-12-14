@@ -36,7 +36,7 @@ use crate::{routes, state::AppState};
     modifiers(&BearerAuth),
     tags(
         (name = "auth"), (name = "meta"), (name = "profile"), (name = "account"),
-        (name = "dashboard"), (name = "lokamakan"), (name = "tracker"),
+        (name = "dashboard"), (name = "lokamakan"), (name = "tracker"), (name = "activity"),
         (name = "recommendations"), (name = "planner"), (name = "ai"),
         (name = "education"), (name = "reports")
     )

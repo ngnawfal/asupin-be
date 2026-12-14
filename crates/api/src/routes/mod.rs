@@ -6,6 +6,7 @@ use utoipa_axum::router::OpenApiRouter;
 use crate::state::AppState;
 
 pub mod account;
+pub mod activity;
 pub mod admin;
 pub mod admin_deploy;
 pub mod ai;
@@ -34,6 +35,7 @@ pub fn v1() -> OpenApiRouter<AppState> {
         .merge(dashboard::router())
         .merge(lokamakan::router())
         .merge(tracker::router())
+        .merge(activity::router())
         .merge(recommendations::router())
         .merge(planner::router())
         .merge(ai::router())

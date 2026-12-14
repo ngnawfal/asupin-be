@@ -189,3 +189,97 @@ pub async fn day_burned<'e>(
             ..Default::default()
         }))
 }
+
+// ---- Saved custom routes (Route Builder) ----------------------------------------------------
+
+#[derive(Debug, Clone, FromRow)]
+pub struct ActivityRouteRow {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub name: String,
+    pub activity_type: String,
+    pub routing_mode: String,
+    pub distance_m: f64,
+    pub estimated_sec: i32,
+    pub estimated_kcal: i32,
+    pub waypoints: Value,
+    pub route_points: Value,
+    pub location_label: Option<String>,
+    pub notes: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+const ROUTE_COLS: &str = "id, user_id, name, activity_type, routing_mode, distance_m,
+    estimated_sec, estimated_kcal, waypoints, route_points, location_label, notes, created_at";
+
+pub struct NewActivityRoute {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub name: String,
+    pub activity_type: String,
+    pub routing_mode: String,
+    pub distance_m: f64,
+    pub estimated_sec: i32,
+    pub estimated_kcal: i32,
+    pub waypoints: Value,
+    pub route_points: Value,
+    pub location_label: Option<String>,
+    pub notes: Option<String>,
+}
+
+pub async fn insert_route<'e>(
+    db: impl PgExecutor<'e>,
+    r: &NewActivityRoute,
+) -> Result<ActivityRouteRow, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "INSERT INTO activity_routes (
+            id, user_id, name, activity_type, routing_mode, distance_m,
+            estimated_sec, estimated_kcal, waypoints, route_points, location_label, notes
+        ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+        RETURNING {ROUTE_COLS}"
+    ))
+    .bind(r.id)
+    .bind(r.user_id)
+    .bind(&r.name)
+    .bind(&r.activity_type)
+    .bind(&r.routing_mode)
+    .bind(r.distance_m)
+    .bind(r.estimated_sec)
+    .bind(r.estimated_kcal)
+    .bind(&r.waypoints)
+    .bind(&r.route_points)
+    .bind(&r.location_label)
+    .bind(&r.notes)
+    .fetch_one(db)
+    .await
+}
+
+pub async fn list_routes<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: Uuid,
+    limit: i64,
+) -> Result<Vec<ActivityRouteRow>, sqlx::Error> {
+    sqlx::query_as(&format!(
+        "SELECT {ROUTE_COLS} FROM activity_routes
+         WHERE user_id = $1
+         ORDER BY created_at DESC, id DESC
+         LIMIT $2"
+    ))
+    .bind(user_id)
+    .bind(limit.clamp(1, 50))
+    .fetch_all(db)
+    .await
+}
+
+pub async fn delete_route<'e>(
+    db: impl PgExecutor<'e>,
+    user_id: Uuid,
+    id: Uuid,
+) -> Result<bool, sqlx::Error> {
+    sqlx::query("DELETE FROM activity_routes WHERE id = $1 AND user_id = $2")
+        .bind(id)
+        .bind(user_id)
+        .execute(db)
+        .await
+        .map(|r| r.rows_affected() > 0)
+}

@@ -1,12 +1,15 @@
 //! Physical activity tracking (Strava-style GPS run recorder, manual logging) and
 //! nutrition-surplus exercise recommendations with Exercise Medical Guard.
 
+use std::time::Duration;
+
 use axum::extract::{Path, Query, State};
 use chrono::{DateTime, Duration as ChronoDuration, NaiveDate, Timelike, Utc};
-use db::activity::{ActivitySessionRow, NewActivitySession};
+use db::activity::{ActivityRouteRow, ActivitySessionRow, NewActivityRoute, NewActivitySession};
 use domain::activity::{
-    estimate_calories_burned, pace_and_speed, process_gps_points, recommend_exercise,
+    estimate_calories_burned, haversine_m, pace_and_speed, process_gps_points, recommend_exercise,
     ActivityType, ExerciseOption, ExerciseRecommendInput, KmSplit, TrackPoint,
+    MAX_STORED_ROUTE_POINTS,
 };
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
@@ -29,6 +32,9 @@ pub fn router() -> OpenApiRouter<AppState> {
         .routes(routes!(recommendation))
         .routes(routes!(list_sessions, create_session))
         .routes(routes!(get_session, delete_session))
+        .routes(routes!(snap_route))
+        .routes(routes!(list_routes, create_route))
+        .routes(routes!(delete_route))
 }
 
 // ---- DTOs -----------------------------------------------------------------------------------
@@ -467,6 +473,329 @@ async fn delete_session(
     let deleted = db::activity::delete_session(&state.db, user.id, id).await?;
     if !deleted {
         return Err(AppError::NotFound("Sesi aktivitas tidak ditemukan"));
+    }
+    ok(DeletedActivityDto { deleted: true, id })
+}
+
+// ---- Custom Route Builder & OSRM Snap-to-Road -----------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct RouteCoord {
+    pub lat: f64,
+    pub lng: f64,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct RouteSnapRequest {
+    pub waypoints: Vec<RouteCoord>,
+    /// `"foot"` | `"bike"` (defaults to `"foot"`).
+    pub profile: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct RouteSnapResponse {
+    pub snapped: bool,
+    pub distance_m: f64,
+    pub route_points: Vec<RouteCoord>,
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct CreateRouteRequest {
+    pub name: String,
+    pub activity_type: ActivityType,
+    /// `"road"` | `"freehand"`
+    pub routing_mode: Option<String>,
+    pub waypoints: Vec<RouteCoord>,
+    #[serde(default)]
+    pub route_points: Vec<RouteCoord>,
+    pub location_label: Option<String>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ActivityRouteDto {
+    pub id: Uuid,
+    pub name: String,
+    pub activity_type: String,
+    pub activity_label: String,
+    pub routing_mode: String,
+    pub distance_m: f64,
+    pub distance_km: f32,
+    pub estimated_sec: i32,
+    pub estimated_kcal: i32,
+    pub waypoints: Vec<RouteCoord>,
+    pub route_points: Vec<RouteCoord>,
+    pub location_label: Option<String>,
+    pub notes: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ActivityRouteListData {
+    pub items: Vec<ActivityRouteDto>,
+}
+
+fn polyline_distance_m(pts: &[RouteCoord]) -> f64 {
+    pts.windows(2)
+        .map(|w| haversine_m(w[0].lat, w[0].lng, w[1].lat, w[1].lng))
+        .sum()
+}
+
+fn downsample_coords(pts: &[RouteCoord], max_pts: usize) -> Vec<RouteCoord> {
+    if pts.len() <= max_pts || max_pts < 2 {
+        return pts.to_vec();
+    }
+    let last = pts.len() - 1;
+    (0..max_pts)
+        .map(|i| pts[(i * last) / (max_pts - 1)].clone())
+        .collect()
+}
+
+fn valid_coord(c: &RouteCoord) -> bool {
+    c.lat.is_finite()
+        && c.lng.is_finite()
+        && (-90.0..=90.0).contains(&c.lat)
+        && (-180.0..=180.0).contains(&c.lng)
+}
+
+fn route_row_to_dto(r: ActivityRouteRow) -> ActivityRouteDto {
+    let act = r
+        .activity_type
+        .parse::<ActivityType>()
+        .unwrap_or(ActivityType::Jog);
+    let waypoints: Vec<RouteCoord> = serde_json::from_value(r.waypoints).unwrap_or_default();
+    let route_points: Vec<RouteCoord> = serde_json::from_value(r.route_points).unwrap_or_default();
+    let distance_km = ((r.distance_m / 1000.0) * 100.0).round() as f32 / 100.0;
+    ActivityRouteDto {
+        id: r.id,
+        name: r.name,
+        activity_type: r.activity_type,
+        activity_label: act.label_id().to_owned(),
+        routing_mode: r.routing_mode,
+        distance_m: r.distance_m,
+        distance_km,
+        estimated_sec: r.estimated_sec,
+        estimated_kcal: r.estimated_kcal,
+        waypoints,
+        route_points,
+        location_label: r.location_label,
+        notes: r.notes,
+        created_at: r.created_at,
+    }
+}
+
+/// Snaps user-placed map waypoints onto real streets/footpaths via OSRM public routing (with
+/// automatic straight-line fallback when the external router is slow or unreachable).
+#[utoipa::path(
+    post, path = "/activity/route-snap", tag = "activity", security(("bearer" = [])),
+    request_body = RouteSnapRequest,
+    responses(
+        (status = 200, description = "Snapped route polyline", body = ApiResponse<RouteSnapResponse>),
+        (status = 422, description = "Validation error", body = crate::error::ErrorBody),
+    )
+)]
+async fn snap_route(
+    State(state): State<AppState>,
+    _user: AuthUser,
+    axum::Json(req): axum::Json<RouteSnapRequest>,
+) -> ApiResult<RouteSnapResponse> {
+    let clean: Vec<RouteCoord> = req.waypoints.into_iter().filter(valid_coord).collect();
+    if clean.len() < 2 || clean.len() > 40 {
+        let errs: Vec<(String, String)> = vec![(
+            "waypoints".into(),
+            "Pilih minimal 2 dan maksimal 40 titik rute".into(),
+        )];
+        if let Some(e) = AppError::fields(errs) {
+            return Err(e);
+        }
+    }
+
+    let profile = match req.profile.as_deref() {
+        Some("bike") | Some("cycle") | Some("cycling") => "bike",
+        _ => "foot",
+    };
+
+    let coords_param = clean
+        .iter()
+        .map(|c| format!("{:.6},{:.6}", c.lng, c.lat))
+        .collect::<Vec<_>>()
+        .join(";");
+    let url = format!(
+        "https://router.project-osrm.org/route/v1/{profile}/{coords_param}?overview=full&geometries=geojson"
+    );
+
+    #[derive(Deserialize)]
+    struct OsrmGeom {
+        coordinates: Vec<[f64; 2]>,
+    }
+    #[derive(Deserialize)]
+    struct OsrmRoute {
+        distance: f64,
+        geometry: OsrmGeom,
+    }
+    #[derive(Deserialize)]
+    struct OsrmResp {
+        routes: Option<Vec<OsrmRoute>>,
+    }
+
+    let osrm = state
+        .http
+        .get(&url)
+        .header("User-Agent", "asupin-api/0.1")
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await;
+
+    if let Ok(resp) = osrm {
+        if resp.status().is_success() {
+            if let Ok(parsed) = resp.json::<OsrmResp>().await {
+                if let Some(route) = parsed.routes.and_then(|mut r| r.drain(..).next()) {
+                    let pts: Vec<RouteCoord> = route
+                        .geometry
+                        .coordinates
+                        .into_iter()
+                        .map(|[lng, lat]| RouteCoord { lat, lng })
+                        .filter(valid_coord)
+                        .collect();
+                    if pts.len() >= 2 {
+                        let down = downsample_coords(&pts, MAX_STORED_ROUTE_POINTS);
+                        return ok(RouteSnapResponse {
+                            snapped: true,
+                            distance_m: (route.distance * 10.0).round() / 10.0,
+                            route_points: down,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    let fallback_dist = (polyline_distance_m(&clean) * 10.0).round() / 10.0;
+    ok(RouteSnapResponse {
+        snapped: false,
+        distance_m: fallback_dist,
+        route_points: clean,
+    })
+}
+
+/// Saves a custom user-drawn route for reuse and live GPS guidance.
+#[utoipa::path(
+    post, path = "/activity/routes", tag = "activity", security(("bearer" = [])),
+    request_body = CreateRouteRequest,
+    responses(
+        (status = 200, description = "Saved route", body = ApiResponse<ActivityRouteDto>),
+        (status = 422, description = "Validation error", body = crate::error::ErrorBody),
+    )
+)]
+async fn create_route(
+    State(state): State<AppState>,
+    user: AuthUser,
+    axum::Json(req): axum::Json<CreateRouteRequest>,
+) -> ApiResult<ActivityRouteDto> {
+    let uctx = ctx::load_user_ctx(&state, user.id).await?;
+    let waypoints: Vec<RouteCoord> = req.waypoints.into_iter().filter(valid_coord).collect();
+    let raw_route: Vec<RouteCoord> = if req.route_points.len() >= 2 {
+        req.route_points.into_iter().filter(valid_coord).collect()
+    } else {
+        waypoints.clone()
+    };
+
+    let mut errs: Vec<(String, String)> = Vec::new();
+    let name = req.name.trim();
+    if name.is_empty() || name.chars().count() > 120 {
+        errs.push(("name".into(), "Nama rute wajib diisi (maks 120 karakter)".into()));
+    }
+    if raw_route.len() < 2 {
+        errs.push(("route_points".into(), "Rute minimal memiliki 2 titik di peta".into()));
+    }
+    if let Some(e) = AppError::fields(errs) {
+        return Err(e);
+    }
+
+    let stored_route = downsample_coords(&raw_route, MAX_STORED_ROUTE_POINTS);
+    let stored_waypoints = downsample_coords(&waypoints, 60);
+    let distance_m = (polyline_distance_m(&stored_route) * 10.0).round() / 10.0;
+
+    let speed_kmh = req.activity_type.typical_speed_kmh().max(4.5);
+    let estimated_sec = (((distance_m / 1000.0) / speed_kmh) * 3600.0)
+        .round()
+        .clamp(30.0, 43_200.0) as u32;
+    let estimated_kcal = estimate_calories_burned(
+        req.activity_type,
+        f64::from(uctx.profile.weight_kg),
+        estimated_sec,
+        distance_m,
+    );
+
+    let routing_mode = match req.routing_mode.as_deref() {
+        Some("freehand") => "freehand",
+        _ => "road",
+    };
+
+    let row = db::activity::insert_route(
+        &state.db,
+        &NewActivityRoute {
+            id: db::new_id(),
+            user_id: user.id,
+            name: name.to_owned(),
+            activity_type: req.activity_type.as_str().to_owned(),
+            routing_mode: routing_mode.to_owned(),
+            distance_m,
+            estimated_sec: estimated_sec as i32,
+            estimated_kcal,
+            waypoints: serde_json::to_value(&stored_waypoints).unwrap_or_else(|_| serde_json::json!([])),
+            route_points: serde_json::to_value(&stored_route).unwrap_or_else(|_| serde_json::json!([])),
+            location_label: req
+                .location_label
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.chars().take(120).collect()),
+            notes: req
+                .notes
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.chars().take(400).collect()),
+        },
+    )
+    .await?;
+
+    ok(route_row_to_dto(row))
+}
+
+/// Lists saved custom routes owned by the caller.
+#[utoipa::path(
+    get, path = "/activity/routes", tag = "activity", security(("bearer" = [])),
+    responses((status = 200, description = "Saved routes", body = ApiResponse<ActivityRouteListData>))
+)]
+async fn list_routes(
+    State(state): State<AppState>,
+    user: AuthUser,
+) -> ApiResult<ActivityRouteListData> {
+    let rows = db::activity::list_routes(&state.db, user.id, 50).await?;
+    ok(ActivityRouteListData {
+        items: rows.into_iter().map(route_row_to_dto).collect(),
+    })
+}
+
+/// Deletes one saved custom route owned by the caller.
+#[utoipa::path(
+    delete, path = "/activity/routes/{id}", tag = "activity", security(("bearer" = [])),
+    params(("id" = Uuid, Path, description = "Route id")),
+    responses(
+        (status = 200, description = "Deleted", body = ApiResponse<DeletedActivityDto>),
+        (status = 404, description = "Not found", body = crate::error::ErrorBody),
+    )
+)]
+async fn delete_route(
+    State(state): State<AppState>,
+    user: AuthUser,
+    Path(id): Path<Uuid>,
+) -> ApiResult<DeletedActivityDto> {
+    let deleted = db::activity::delete_route(&state.db, user.id, id).await?;
+    if !deleted {
+        return Err(AppError::NotFound("Rute tidak ditemukan"));
     }
     ok(DeletedActivityDto { deleted: true, id })
 }

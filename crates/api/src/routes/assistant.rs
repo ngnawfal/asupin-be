@@ -974,6 +974,86 @@ fn llm(state: &AppState) -> Result<&crate::llm::Llm, AppError> {
 
 // ---- handlers --------------------------------------------------------------------------------
 
+/// Splits free-form Indonesian meal text into `(food_phrase, portion_multiplier)` chunks for
+/// local TKPI lookup when the external LLM is unavailable or times out.
+pub fn split_food_phrases(text: &str) -> Vec<(String, f32)> {
+    const UNIT_WORDS: &[&str] = &[
+        "piring", "mangkok", "mangkuk", "gelas", "cangkir", "botol", "kotak", "bungkus",
+        "porsi", "potong", "buah", "butir", "tusuk", "lembar", "sendok", "sdm", "sdt",
+        "cup", "biji", "ekor", "slice", "paket", "set", "x",
+    ];
+    let lowered = text.to_lowercase();
+    let normalized = lowered
+        .replace(['\n', '\r', ';', '&', '+'], ",")
+        .replace(" dan ", ",")
+        .replace(" sama ", ",")
+        .replace(" dengan ", ",")
+        .replace(" pakai ", ",")
+        .replace(" pake ", ",")
+        .replace(" plus ", ",")
+        .replace(" beserta ", ",");
+
+    let mut out: Vec<(String, f32)> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+
+    for raw in normalized.split(',') {
+        let mut tokens: Vec<&str> = raw
+            .split_whitespace()
+            .map(|t| t.trim_matches(|c: char| !c.is_alphanumeric() && c != '/' && c != '.' && c != '-'))
+            .filter(|t| !t.is_empty())
+            .collect();
+        if tokens.is_empty() {
+            continue;
+        }
+        let mut mult: f32 = 1.0;
+        let first = tokens[0];
+        if first == "setengah" || first == "1/2" || first == "0.5" {
+            mult = 0.5;
+            tokens.remove(0);
+        } else if first == "sepiring" || first == "semangkok" || first == "semangkuk" || first == "segelas" || first == "seporsi" || first == "sebutir" || first == "sepotong" || first == "sebungkus" {
+            mult = 1.0;
+            tokens.remove(0);
+        } else if let Some(stripped) = first.strip_suffix('x') {
+            if let Ok(n) = stripped.parse::<f32>() {
+                mult = n.clamp(0.25, 6.0);
+                tokens.remove(0);
+            }
+        } else if let Some((a, b)) = first.split_once('/') {
+            if let (Ok(num), Ok(den)) = (a.parse::<f32>(), b.parse::<f32>()) {
+                if den > 0.0 {
+                    mult = (num / den).clamp(0.25, 6.0);
+                    tokens.remove(0);
+                }
+            }
+        } else if let Ok(n) = first.parse::<f32>() {
+            mult = n.clamp(0.25, 6.0);
+            tokens.remove(0);
+        }
+
+        while let Some(tok) = tokens.first() {
+            if UNIT_WORDS.contains(tok) {
+                tokens.remove(0);
+            } else {
+                break;
+            }
+        }
+        if tokens.is_empty() {
+            continue;
+        }
+        let phrase = tokens.join(" ");
+        if phrase.chars().count() < 2 || phrase.chars().count() > 80 {
+            continue;
+        }
+        if seen.insert(phrase.clone()) {
+            out.push((phrase, mult));
+            if out.len() >= MAX_ITEMS {
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// Turn free text ("nasi goreng + es teh manis") into an itemised nutrition estimate.
 #[utoipa::path(
     post, path = "/ai/food-text", tag = "ai", security(("bearer" = [])),
@@ -990,70 +1070,116 @@ async fn food_text(
     user: AuthUser,
     ValidatedJson(req): ValidatedJson<FoodTextRequest>,
 ) -> ApiResult<FoodTextData> {
-    let llm = llm(&state)?;
     rate_limit(&state, "text", &user)?;
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
-    let reply = llm
-        .complete(FOOD_SYSTEM, req.text.trim(), 600, ASSISTANT_TIMEOUT)
-        .await
-        .ok_or_else(|| {
-            AppError::Unavailable("Asisten AI sedang tidak bisa dihubungi, coba lagi".into())
-        })?;
-    let parsed = parse_foods(&reply).ok_or_else(|| {
-        AppError::Unavailable("Asisten AI memberi jawaban yang tidak bisa dibaca, coba lagi".into())
-    })?;
-    if parsed.is_empty() {
-        return Err(AppError::field("text", "tidak ada makanan yang dikenali"));
-    }
-
     let rules = state.rules();
-    let mut items = Vec::with_capacity(parsed.len());
-    for p in parsed {
-        let matched = db::scans::find_food_by_name(&state.db, &p.name, MATCH_SIMILARITY).await?;
-        items.push(match matched {
-            Some(food) => {
+    let trimmed = req.text.trim();
+
+    let llm_parsed = if let Some(llm) = state.llm.as_deref() {
+        match llm
+            .complete(FOOD_SYSTEM, trimmed, 600, ASSISTANT_TIMEOUT)
+            .await
+        {
+            Some(reply) => parse_foods(&reply),
+            None => None,
+        }
+    } else {
+        None
+    };
+
+    let (items, used_fallback) = if let Some(parsed) = llm_parsed {
+        if parsed.is_empty() {
+            return Err(AppError::field("text", "tidak ada makanan yang dikenali"));
+        }
+        let mut items = Vec::with_capacity(parsed.len());
+        for p in parsed {
+            let matched = db::scans::find_food_by_name(&state.db, &p.name, MATCH_SIMILARITY).await?;
+            items.push(match matched {
+                Some(food) => {
+                    let tags: HashSet<String> = food.tags.iter().cloned().collect();
+                    let mut a = assess_menu(&rules, &uctx.medical, Some(&tags));
+                    if !uctx.medical.avoid_foods.is_empty() {
+                        let text = food_haystack([p.name.as_str(), food.name.as_str()]);
+                        a = apply_avoid_foods(a, &uctx.medical, &text);
+                    }
+                    FoodTextItem {
+                        name: p.name,
+                        matched_food: Some(food.name.clone()),
+                        grams: p.grams,
+                        nutrition: nutrition_for(&food, p.grams),
+                        source: "database",
+                        medical_safe: a.medical_safe,
+                        medical_warnings: warnings(&a),
+                    }
+                }
+                None => {
+                    // Not in the food table: still unverified, but a food the user avoids is flagged.
+                    let unverified = MenuAssessment {
+                        medical_safe: None,
+                        penalty: 0.0,
+                        warnings: Vec::new(),
+                    };
+                    let a = apply_avoid_foods(
+                        unverified,
+                        &uctx.medical,
+                        &food_haystack([p.name.as_str()]),
+                    );
+                    FoodTextItem {
+                        name: p.name,
+                        matched_food: None,
+                        grams: p.grams,
+                        nutrition: NutritionDto::new(
+                            p.calories.round() as i32,
+                            p.protein_g,
+                            p.carbs_g,
+                            p.fat_g,
+                        ),
+                        source: "ai_estimate",
+                        medical_safe: a.medical_safe,
+                        medical_warnings: warnings(&a),
+                    }
+                }
+            });
+        }
+        (items, false)
+    } else {
+        // External LLM disabled, slow, or returned malformed JSON: degrade cleanly to local TKPI
+        // phrase matching so food text logging stays functional.
+        let phrases = split_food_phrases(trimmed);
+        let mut items = Vec::with_capacity(phrases.len());
+        for (phrase, mult) in phrases {
+            if let Some(food) = db::scans::find_food_by_name(&state.db, &phrase, 0.40).await? {
+                let grams = (food.default_portion_g * mult).clamp(5.0, 1500.0).round();
                 let tags: HashSet<String> = food.tags.iter().cloned().collect();
                 let mut a = assess_menu(&rules, &uctx.medical, Some(&tags));
                 if !uctx.medical.avoid_foods.is_empty() {
-                    let text = food_haystack([p.name.as_str(), food.name.as_str()]);
+                    let text = food_haystack([phrase.as_str(), food.name.as_str()]);
                     a = apply_avoid_foods(a, &uctx.medical, &text);
                 }
-                FoodTextItem {
-                    name: p.name,
+                items.push(FoodTextItem {
+                    name: food.name.clone(),
                     matched_food: Some(food.name.clone()),
-                    grams: p.grams,
-                    nutrition: nutrition_for(&food, p.grams),
+                    grams,
+                    nutrition: nutrition_for(&food, grams),
                     source: "database",
                     medical_safe: a.medical_safe,
                     medical_warnings: warnings(&a),
-                }
+                });
             }
-            None => {
-                // Not in the food table: still unverified, but a food the user avoids is flagged.
-                let unverified = MenuAssessment {
-                    medical_safe: None,
-                    penalty: 0.0,
-                    warnings: Vec::new(),
-                };
-                let a =
-                    apply_avoid_foods(unverified, &uctx.medical, &food_haystack([p.name.as_str()]));
-                FoodTextItem {
-                    name: p.name,
-                    matched_food: None,
-                    grams: p.grams,
-                    nutrition: NutritionDto::new(
-                        p.calories.round() as i32,
-                        p.protein_g,
-                        p.carbs_g,
-                        p.fat_g,
-                    ),
-                    source: "ai_estimate",
-                    medical_safe: a.medical_safe,
-                    medical_warnings: warnings(&a),
+        }
+        if items.is_empty() {
+            return Err(AppError::Unavailable(
+                if state.llm.is_some() {
+                    "Asisten AI sedang sibuk dan makanan belum cocok di database lokal. Coba lagi sebentar atau gunakan Catat manual."
+                } else {
+                    "Fitur urai teks AI belum aktif dan makanan belum cocok di database lokal. Gunakan Catat manual."
                 }
-            }
-        });
-    }
+                .into(),
+            ));
+        }
+        (items, true)
+    };
+
     let total = NutritionDto::new(
         items.iter().map(|i| i.nutrition.calories).sum(),
         items.iter().map(|i| i.nutrition.protein_g).sum(),
@@ -1064,7 +1190,11 @@ async fn food_text(
         items,
         total_nutrition: total,
         needs_confirmation: true,
-        notice: "Perkiraan dari teks. Item bersumber ai_estimate kurang akurat; cek porsinya sebelum disimpan.",
+        notice: if used_fallback {
+            "Asisten AI sedang sibuk — diurai otomatis dari database gizi TKPI. Cek porsinya sebelum disimpan."
+        } else {
+            "Perkiraan dari teks. Item bersumber ai_estimate kurang akurat; cek porsinya sebelum disimpan."
+        },
         disclaimer: DISCLAIMER,
     })
 }
@@ -1471,6 +1601,31 @@ async fn clear_chat_memory(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn splits_indonesian_food_text_with_quantities_for_local_fallback() {
+        let items = split_food_phrases(
+            "1 piring nasi goreng pakai 2 butir telur ceplok + setengah porsi tempe goreng dan es teh manis",
+        );
+        assert_eq!(
+            items,
+            vec![
+                ("nasi goreng".to_string(), 1.0),
+                ("telur ceplok".to_string(), 2.0),
+                ("tempe goreng".to_string(), 0.5),
+                ("es teh manis".to_string(), 1.0),
+            ]
+        );
+        let items2 = split_food_phrases("2x ayam bakar, 1/2 nasi putih & sambal");
+        assert_eq!(
+            items2,
+            vec![
+                ("ayam bakar".to_string(), 2.0),
+                ("nasi putih".to_string(), 0.5),
+                ("sambal".to_string(), 1.0),
+            ]
+        );
+    }
 
     #[test]
     fn foods_are_bounds_checked_and_wrapped_json_is_accepted() {

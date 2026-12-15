@@ -441,13 +441,23 @@ pub fn recommend_exercise(input: &ExerciseRecommendInput<'_>) -> ExerciseRecomme
     let has_cond = |code: &str| input.conditions.iter().any(|c| c.eq_ignore_ascii_case(code));
     let has_gerd = has_cond("gerd");
     let has_hypertension = has_cond("hypertension");
+    let has_heart_disease = has_cond("heart_disease");
     let has_diabetes = has_cond("diabetes");
     let has_gout = has_cond("gout");
 
-    let low_impact_preferred =
-        bmi >= 30.0 || has_gout || has_hypertension || input.activity_level == ActivityLevel::Sedentary;
+    let low_impact_preferred = bmi >= 30.0
+        || has_gout
+        || has_hypertension
+        || has_heart_disease
+        || input.activity_level == ActivityLevel::Sedentary;
 
     let mut medical_notes: Vec<String> = Vec::new();
+    if has_heart_disease {
+        medical_notes.push(
+            "Riwayat penyakit jantung: pilih jalan santai atau aktivitas intensitas ringan–sedang, hindari sprint mendadak, hentikan segera jika dada nyeri/sesak/pusing, dan konsultasikan target olahraga dengan dokter."
+                .into(),
+        );
+    }
     if has_gerd {
         medical_notes.push(
             "Riwayat GERD/maag: beri jeda 60–90 menit setelah makan berat sebelum mulai berlari agar asam lambung tetap nyaman."

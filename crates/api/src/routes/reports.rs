@@ -170,25 +170,39 @@ async fn weekly(
         f64::from(p.target_protein_g),
         weekly_budget,
     );
+    // Union food-log dates and activity-only dates so exercise-only days are never dropped.
+    let mut all_dates: std::collections::BTreeSet<NaiveDate> = std::collections::BTreeSet::new();
+    for r in &rows {
+        if let Some(d) = r.local_date {
+            all_dates.insert(d);
+        }
+    }
+    for b in &burned_rows {
+        if let Some(d) = b.local_date {
+            all_dates.insert(d);
+        }
+    }
+    let days: Vec<DayPoint> = all_dates
+        .into_iter()
+        .map(|d| {
+            let r = rows.iter().find(|x| x.local_date == Some(d));
+            let b = burned_rows.iter().find(|x| x.local_date == Some(d));
+            DayPoint {
+                date: d,
+                entries: r.map_or(0, |x| x.entries),
+                calories: r.map_or(0, |x| x.calories),
+                protein_g: r.map_or(0.0, |x| r1(x.protein_g as f32)),
+                spent_idr: r.map_or(0, |x| x.spent_idr),
+                burned_calories: b.map_or(0, |x| x.calories_burned),
+                distance_km: r1((b.map_or(0.0, |x| x.distance_m) / 1000.0) as f32),
+            }
+        })
+        .collect();
+
     ok(WeeklyReport {
         week_start,
         week_end,
-        days: rows
-            .iter()
-            .filter_map(|r| {
-                let d = r.local_date?;
-                let b = burned_rows.iter().find(|x| x.local_date == Some(d));
-                Some(DayPoint {
-                    date: d,
-                    entries: r.entries,
-                    calories: r.calories,
-                    protein_g: r1(r.protein_g as f32),
-                    spent_idr: r.spent_idr,
-                    burned_calories: b.map_or(0, |x| x.calories_burned),
-                    distance_km: r1((b.map_or(0.0, |x| x.distance_m) / 1000.0) as f32),
-                })
-            })
-            .collect(),
+        days,
         target_kcal: p.target_kcal,
         target_protein_g: p.target_protein_g,
         avg_calories: s.avg_calories.round() as i32,

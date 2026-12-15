@@ -407,6 +407,7 @@ async fn google_login(
         u
     } else {
         let id = db::new_id();
+        let email_for_admin = email.clone();
         db::users::create_account(
             &state.db,
             &NewAccount {
@@ -422,6 +423,14 @@ async fn google_login(
             RegisterError::EmailTaken => AppError::Conflict("Email sudah terdaftar".into()),
             RegisterError::Db(e) => e.into(),
         })?;
+        if state
+            .config
+            .admin_emails
+            .iter()
+            .any(|a| a.eq_ignore_ascii_case(&email_for_admin))
+        {
+            let _ = db::users::promote_admins(&state.db, std::slice::from_ref(&email_for_admin)).await;
+        }
         db::users::find_by_id(&state.db, id)
             .await?
             .ok_or(AppError::Unauthorized)?

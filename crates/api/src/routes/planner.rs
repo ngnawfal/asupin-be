@@ -28,8 +28,60 @@ use crate::{
     validation::ValidatedJson,
 };
 
-const SOLVE_TIMEOUT: Duration = Duration::from_secs(3);
+const SOLVE_TIMEOUT: Duration = Duration::from_secs(5);
 const DEFAULT_RADIUS_M: u32 = 2_000;
+const MAX_SOLVER_MENUS: usize = 45;
+
+/// Reduces large candidate pools (e.g. 300+ Maps/GrabFood menus) to a diverse set of at most
+/// `MAX_SOLVER_MENUS` options so the ILP solver finishes well under timeout even for 14-day plans.
+/// Keeps the cheapest options, highest protein-per-Rupiah options, and highest calorie-per-Rupiah
+/// options without losing budget feasibility.
+fn prune_menu_options(mut menus: Vec<SurvivalOption>) -> Vec<SurvivalOption> {
+    if menus.len() <= MAX_SOLVER_MENUS {
+        return menus;
+    }
+    let mut picked_ids = std::collections::HashSet::with_capacity(MAX_SOLVER_MENUS);
+    let mut out = Vec::with_capacity(MAX_SOLVER_MENUS);
+
+    // 1. Cheapest 15 (guarantees minimum-budget feasibility)
+    menus.sort_by_key(|m| (m.price_idr, -m.calories));
+    for m in menus.iter().take(15) {
+        if picked_ids.insert(m.id.clone()) {
+            out.push(m.clone());
+        }
+    }
+
+    // 2. Best protein per Rupiah (up to 15)
+    menus.sort_by(|a, b| {
+        let ra = f64::from(a.protein_g) / (a.price_idr.max(1) as f64);
+        let rb = f64::from(b.protein_g) / (b.price_idr.max(1) as f64);
+        rb.total_cmp(&ra)
+    });
+    for m in &menus {
+        if out.len() >= 30 {
+            break;
+        }
+        if picked_ids.insert(m.id.clone()) {
+            out.push(m.clone());
+        }
+    }
+
+    // 3. Best calories per Rupiah for remaining slots (up to MAX_SOLVER_MENUS)
+    menus.sort_by(|a, b| {
+        let ra = f64::from(a.calories) / (a.price_idr.max(1) as f64);
+        let rb = f64::from(b.calories) / (b.price_idr.max(1) as f64);
+        rb.total_cmp(&ra)
+    });
+    for m in &menus {
+        if out.len() >= MAX_SOLVER_MENUS {
+            break;
+        }
+        if picked_ids.insert(m.id.clone()) {
+            out.push(m.clone());
+        }
+    }
+    out
+}
 
 pub fn router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
@@ -138,11 +190,14 @@ async fn create_plan(
     if let Some(e) = AppError::fields(errs) {
         return Err(e);
     }
+    state
+        .limiter
+        .check(&format!("planner:{}", user.id), 15, Duration::from_secs(60))?;
     crate::coverage::ensure_area(&state, req.lat, req.lng, radius).await;
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
     let rules = state.rules();
 
-    // Options: nearby menus + home recipes, both filtered by Medical Guard.
+    // Options: nearby menus + home recipes, both filtered by Medical Guard (incl. avoid_foods).
     let cands = db::lokamakan::menu_candidates(
         &state.db,
         req.lat,
@@ -155,7 +210,7 @@ async fn create_plan(
     .await?;
     let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
     let tags = MenuTags::load(&state, &ids, &uctx.medical).await?;
-    let mut options: Vec<SurvivalOption> = cands
+    let raw_menus: Vec<SurvivalOption> = cands
         .into_iter()
         .filter(|c| {
             !tags
@@ -174,6 +229,7 @@ async fn create_plan(
             slots: vec![MealSlot::Pagi, MealSlot::Siang, MealSlot::Malam],
         })
         .collect();
+    let mut options = prune_menu_options(raw_menus);
     let recipes = db::recs::recipes(
         &state.db,
         Some(req.remaining_budget_idr),
@@ -182,7 +238,13 @@ async fn create_plan(
     .await?;
     for r in recipes {
         let tagset = r.tags.iter().cloned().collect();
-        if !medical::evaluate(&rules, &uctx.medical, &tagset).safe {
+        let mut assessment = medical::assess_menu(&rules, &uctx.medical, Some(&tagset));
+        if !uctx.medical.avoid_foods.is_empty() {
+            let steps_txt = r.steps.as_ref().map(|v| v.to_string()).unwrap_or_default();
+            let text = medical::food_haystack([r.title.as_str(), steps_txt.as_str()]);
+            assessment = medical::apply_avoid_foods(assessment, &uctx.medical, &text);
+        }
+        if assessment.is_excluded() {
             continue;
         }
         let mut slots = parse_slots(&r.suitable_slots);

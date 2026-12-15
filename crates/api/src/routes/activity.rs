@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 use uuid::Uuid;
+use validator::Validate;
 
 use crate::{
     auth::AuthUser,
@@ -23,7 +24,17 @@ use crate::{
     error::AppError,
     response::{ok, ApiResponse, ApiResult},
     state::AppState,
+    validation::ValidatedJson,
 };
+
+fn km_r2(meters: f64) -> f32 {
+    let v = ((meters.max(0.0) / 1000.0) * 100.0).round() as f32 / 100.0;
+    if v == 0.0 {
+        0.0
+    } else {
+        v
+    }
+}
 
 const ACTIVITY_DISCLAIMER: &str = "Estimasi kalori terbakar memakai standar MET dan berat badan profil. Hentikan olahraga bila merasa pusing, nyeri dada, atau tidak nyaman.";
 
@@ -62,7 +73,7 @@ pub struct ActivityRecommendationDto {
     pub disclaimer: &'static str,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, Validate, ToSchema)]
 pub struct CreateActivityRequest {
     pub activity_type: ActivityType,
     /// `"gps"` | `"manual"` (defaults to `"gps"` when route_points has ≥ 2 points).
@@ -265,7 +276,7 @@ async fn recommendation(
 async fn create_session(
     State(state): State<AppState>,
     user: AuthUser,
-    axum::Json(req): axum::Json<CreateActivityRequest>,
+    ValidatedJson(req): ValidatedJson<CreateActivityRequest>,
 ) -> ApiResult<ActivitySessionDto> {
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
 
@@ -285,6 +296,11 @@ async fn create_session(
     if let Some(d) = req.distance_m {
         if !d.is_finite() || !(0.0..=300_000.0).contains(&d) {
             errs.push(("distance_m".into(), "Jarak tidak valid (0–300 km)".into()));
+        }
+    }
+    if let (Some(s), Some(e)) = (req.started_at, req.ended_at) {
+        if s > e {
+            errs.push(("started_at".into(), "Waktu mulai harus sebelum waktu selesai".into()));
         }
     }
     if let Some(e) = AppError::fields(errs) {
@@ -426,11 +442,11 @@ async fn list_sessions(
         items,
         summary: ActivityAggregateDto {
             total_sessions,
-            total_distance_km: ((total_distance_m / 1000.0) * 100.0).round() as f32 / 100.0,
+            total_distance_km: km_r2(total_distance_m),
             total_calories_burned,
             total_duration_sec,
             today_sessions: today_burned.sessions,
-            today_distance_km: ((today_burned.distance_m / 1000.0) * 100.0).round() as f32 / 100.0,
+            today_distance_km: km_r2(today_burned.distance_m),
             today_calories_burned: today_burned.calories_burned,
         },
     })
@@ -452,7 +468,7 @@ async fn get_session(
 ) -> ApiResult<ActivitySessionDto> {
     let row = db::activity::get_session(&state.db, user.id, id)
         .await?
-        .ok_or_else(|| AppError::NotFound("Sesi aktivitas tidak ditemukan"))?;
+        .ok_or(AppError::NotFound("Sesi aktivitas"))?;
     ok(row_to_dto(row, None))
 }
 
@@ -472,7 +488,7 @@ async fn delete_session(
 ) -> ApiResult<DeletedActivityDto> {
     let deleted = db::activity::delete_session(&state.db, user.id, id).await?;
     if !deleted {
-        return Err(AppError::NotFound("Sesi aktivitas tidak ditemukan"));
+        return Err(AppError::NotFound("Sesi aktivitas"));
     }
     ok(DeletedActivityDto { deleted: true, id })
 }
@@ -485,7 +501,7 @@ pub struct RouteCoord {
     pub lng: f64,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, Validate, ToSchema)]
 pub struct RouteSnapRequest {
     pub waypoints: Vec<RouteCoord>,
     /// `"foot"` | `"bike"` (defaults to `"foot"`).
@@ -499,7 +515,7 @@ pub struct RouteSnapResponse {
     pub route_points: Vec<RouteCoord>,
 }
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, Validate, ToSchema)]
 pub struct CreateRouteRequest {
     pub name: String,
     pub activity_type: ActivityType,
@@ -596,9 +612,14 @@ fn route_row_to_dto(r: ActivityRouteRow) -> ActivityRouteDto {
 )]
 async fn snap_route(
     State(state): State<AppState>,
-    _user: AuthUser,
-    axum::Json(req): axum::Json<RouteSnapRequest>,
+    user: AuthUser,
+    ValidatedJson(req): ValidatedJson<RouteSnapRequest>,
 ) -> ApiResult<RouteSnapResponse> {
+    state.limiter.check(
+        &format!("route-snap:{}", user.id),
+        30,
+        Duration::from_secs(60),
+    )?;
     let clean: Vec<RouteCoord> = req.waypoints.into_iter().filter(valid_coord).collect();
     if clean.len() < 2 || clean.len() > 40 {
         let errs: Vec<(String, String)> = vec![(
@@ -690,21 +711,26 @@ async fn snap_route(
 async fn create_route(
     State(state): State<AppState>,
     user: AuthUser,
-    axum::Json(req): axum::Json<CreateRouteRequest>,
+    ValidatedJson(req): ValidatedJson<CreateRouteRequest>,
 ) -> ApiResult<ActivityRouteDto> {
     let uctx = ctx::load_user_ctx(&state, user.id).await?;
+    let mut errs: Vec<(String, String)> = Vec::new();
+    let name = req.name.trim();
+    if name.is_empty() || name.chars().count() > 120 {
+        errs.push(("name".into(), "Nama rute wajib diisi (maks 120 karakter)".into()));
+    }
+    if req.waypoints.len() > 200 {
+        errs.push(("waypoints".into(), "Terlalu banyak titik rute (maks 200)".into()));
+    }
+    if req.route_points.len() > 5_000 {
+        errs.push(("route_points".into(), "Terlalu banyak koordinat rute (maks 5.000)".into()));
+    }
     let waypoints: Vec<RouteCoord> = req.waypoints.into_iter().filter(valid_coord).collect();
     let raw_route: Vec<RouteCoord> = if req.route_points.len() >= 2 {
         req.route_points.into_iter().filter(valid_coord).collect()
     } else {
         waypoints.clone()
     };
-
-    let mut errs: Vec<(String, String)> = Vec::new();
-    let name = req.name.trim();
-    if name.is_empty() || name.chars().count() > 120 {
-        errs.push(("name".into(), "Nama rute wajib diisi (maks 120 karakter)".into()));
-    }
     if raw_route.len() < 2 {
         errs.push(("route_points".into(), "Rute minimal memiliki 2 titik di peta".into()));
     }
@@ -712,9 +738,9 @@ async fn create_route(
         return Err(e);
     }
 
+    let distance_m = (polyline_distance_m(&raw_route) * 10.0).round() / 10.0;
     let stored_route = downsample_coords(&raw_route, MAX_STORED_ROUTE_POINTS);
     let stored_waypoints = downsample_coords(&waypoints, 60);
-    let distance_m = (polyline_distance_m(&stored_route) * 10.0).round() / 10.0;
 
     let speed_kmh = req.activity_type.typical_speed_kmh().max(4.5);
     let estimated_sec = (((distance_m / 1000.0) / speed_kmh) * 3600.0)
@@ -795,7 +821,7 @@ async fn delete_route(
 ) -> ApiResult<DeletedActivityDto> {
     let deleted = db::activity::delete_route(&state.db, user.id, id).await?;
     if !deleted {
-        return Err(AppError::NotFound("Rute tidak ditemukan"));
+        return Err(AppError::NotFound("Rute"));
     }
     ok(DeletedActivityDto { deleted: true, id })
 }

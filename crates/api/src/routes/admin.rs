@@ -908,6 +908,15 @@ async fn list_tips(
     })
 }
 
+fn map_tip_db_err(e: sqlx::Error) -> AppError {
+    if let sqlx::Error::Database(ref db_err) = e {
+        if db_err.code().as_deref() == Some("23505") {
+            return AppError::Conflict("Judul tips sudah dipakai".into());
+        }
+    }
+    e.into()
+}
+
 /// Publish a new tip.
 #[utoipa::path(
     post, path = "/admin/tips", tag = "admin", security(("bearer" = [])),
@@ -922,7 +931,9 @@ async fn create_tip(
     let write = tip_write(&state, req, None).await?;
     let id = db::new_id();
     let mut tx = state.db.begin().await?;
-    db::admin::upsert_tip(&mut *tx, id, &write).await?;
+    db::admin::upsert_tip(&mut *tx, id, &write)
+        .await
+        .map_err(map_tip_db_err)?;
     audit(
         &mut tx,
         &admin,
@@ -956,7 +967,9 @@ async fn patch_tip(
         .ok_or(AppError::NotFound("Tips"))?;
     let write = tip_write(&state, req, Some(current)).await?;
     let mut tx = state.db.begin().await?;
-    db::admin::upsert_tip(&mut *tx, id, &write).await?;
+    db::admin::upsert_tip(&mut *tx, id, &write)
+        .await
+        .map_err(map_tip_db_err)?;
     audit(
         &mut tx,
         &admin,
@@ -1179,14 +1192,36 @@ async fn broadcast(
     )?;
     let subs = db::admin::push_audience(&state.db, registered_only).await?;
     let subscribers = subs.len();
-    let mut sent = 0;
+    let title_str = req.title.trim().to_string();
+    let body_str = req.body.trim().to_string();
+    let url_str = url.to_string();
+    let sem = std::sync::Arc::new(tokio::sync::Semaphore::new(12));
+    let mut set = tokio::task::JoinSet::new();
     for sub in subs {
-        match push::send(&state, &sub, req.title.trim(), req.body.trim(), url).await {
-            Ok(()) => sent += 1,
-            Err(push::PushError::Gone) => {
-                let _ = db::push::remove_endpoint(&state.db, &sub.endpoint).await;
+        let st = state.clone();
+        let sem = sem.clone();
+        let title_c = title_str.clone();
+        let body_c = body_str.clone();
+        let url_c = url_str.clone();
+        set.spawn(async move {
+            let _permit = sem.acquire().await.ok()?;
+            match push::send(&st, &sub, &title_c, &body_c, &url_c).await {
+                Ok(()) => Some(true),
+                Err(push::PushError::Gone) => {
+                    let _ = db::push::remove_endpoint(&st.db, &sub.endpoint).await;
+                    Some(false)
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "broadcast push failed");
+                    Some(false)
+                }
             }
-            Err(e) => tracing::warn!(error = %e, "broadcast push failed"),
+        });
+    }
+    let mut sent = 0;
+    while let Some(res) = set.join_next().await {
+        if matches!(res, Ok(Some(true))) {
+            sent += 1;
         }
     }
     audit_now(

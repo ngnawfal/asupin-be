@@ -10,6 +10,7 @@
 use std::{
     io::Write,
     path::{Path as FsPath, PathBuf},
+    sync::OnceLock,
 };
 
 use axum::{
@@ -229,15 +230,26 @@ async fn recent_jobs(dir: &FsPath, n: usize) -> Vec<DeployJob> {
     jobs
 }
 
-/// Writes `path` atomically (temp file + rename) so the updater never sees a partial file.
-fn write_atomic(path: &FsPath, bytes: &[u8]) -> std::io::Result<()> {
-    let tmp = path.with_extension("tmp");
+/// Writes `path` atomically using a staging dir outside `requests/` so the systemd-triggered
+/// updater never deletes an in-flight `.tmp` file as a stray entry.
+fn write_atomic(staging_dir: &FsPath, path: &FsPath, bytes: &[u8]) -> std::io::Result<()> {
+    std::fs::create_dir_all(staging_dir)?;
+    let name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("file");
+    let tmp = staging_dir.join(format!("{name}.tmp"));
     {
         let mut f = std::fs::File::create(&tmp)?;
         f.write_all(bytes)?;
         f.sync_all()?;
     }
     std::fs::rename(tmp, path)
+}
+
+fn enqueue_lock() -> &'static tokio::sync::Mutex<()> {
+    static LOCK: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    LOCK.get_or_init(|| tokio::sync::Mutex::new(()))
 }
 
 fn valid_job_id(id: &str) -> bool {
@@ -290,6 +302,7 @@ async fn enqueue(
     be_branch: Option<String>,
 ) -> Result<DeployJob, AppError> {
     let dir = require_dir(state)?;
+    let _guard = enqueue_lock().lock().await;
     if recent_jobs(dir, 3).await.iter().any(DeployJob::is_open) {
         return Err(AppError::Conflict(
             "Masih ada update yang berjalan. Tunggu sampai selesai.".into(),
@@ -316,12 +329,12 @@ async fn enqueue(
         message: None,
     };
     let bytes = serde_json::to_vec_pretty(&job).map_err(anyhow::Error::from)?;
-    let (jobs, requests) = (dir.join("jobs"), dir.join("requests"));
+    let (jobs, requests, staging) = (dir.join("jobs"), dir.join("requests"), dir.join(".tmp"));
     tokio::task::spawn_blocking(move || -> std::io::Result<()> {
         std::fs::create_dir_all(&jobs)?;
         std::fs::create_dir_all(&requests)?;
-        write_atomic(&jobs.join(format!("{id}.json")), &bytes)?;
-        write_atomic(&requests.join(&id), id.as_bytes())
+        write_atomic(&staging, &jobs.join(format!("{id}.json")), &bytes)?;
+        write_atomic(&staging, &requests.join(&id), id.as_bytes())
     })
     .await
     .map_err(anyhow::Error::from)?

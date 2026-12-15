@@ -294,6 +294,11 @@ async fn nearby(
     Query(q): Query<NearbyQuery>,
 ) -> ApiResult<NearbyData> {
     validate_location(q.lat, q.lng)?;
+    state.limiter.check(
+        &format!("nearby:{}", user.id),
+        60,
+        std::time::Duration::from_secs(60),
+    )?;
     let radius = q.radius_m.unwrap_or(state.config.nearby_default_radius_m);
     if !(100..=recommend::MAX_RADIUS_M).contains(&radius) {
         return Err(AppError::field("radius_m", "harus 100–5000"));

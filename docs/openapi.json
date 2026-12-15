@@ -64,6 +64,170 @@
         ]
       }
     },
+    "/api/v1/activity/route-snap": {
+      "post": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Snaps user-placed map waypoints onto real streets/footpaths via OSRM public routing (with\nautomatic straight-line fallback when the external router is slow or unreachable).",
+        "operationId": "snap_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RouteSnapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Snapped route polyline",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_RouteSnapResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/activity/routes": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Lists saved custom routes owned by the caller.",
+        "operationId": "list_routes",
+        "responses": {
+          "200": {
+            "description": "Saved routes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ActivityRouteListData"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Saves a custom user-drawn route for reuse and live GPS guidance.",
+        "operationId": "create_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRouteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Saved route",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_ActivityRouteDto"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/activity/routes/{id}": {
+      "delete": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Deletes one saved custom route owned by the caller.",
+        "operationId": "delete_route",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Route id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Deleted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponse_DeletedActivityDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/api/v1/activity/sessions": {
       "get": {
         "tags": [
@@ -3726,6 +3890,99 @@
           }
         }
       },
+      "ActivityRouteDto": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "activity_type",
+          "activity_label",
+          "routing_mode",
+          "distance_m",
+          "distance_km",
+          "estimated_sec",
+          "estimated_kcal",
+          "waypoints",
+          "route_points",
+          "created_at"
+        ],
+        "properties": {
+          "activity_label": {
+            "type": "string"
+          },
+          "activity_type": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "distance_km": {
+            "type": "number",
+            "format": "float"
+          },
+          "distance_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "estimated_kcal": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "estimated_sec": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "location_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteCoord"
+            }
+          },
+          "routing_mode": {
+            "type": "string"
+          },
+          "waypoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteCoord"
+            }
+          }
+        }
+      },
+      "ActivityRouteListData": {
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActivityRouteDto"
+            }
+          }
+        }
+      },
       "ActivitySessionDto": {
         "type": "object",
         "required": [
@@ -4406,6 +4663,127 @@
               "today_sessions": {
                 "type": "integer",
                 "format": "int64"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_ActivityRouteDto": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "activity_type",
+              "activity_label",
+              "routing_mode",
+              "distance_m",
+              "distance_km",
+              "estimated_sec",
+              "estimated_kcal",
+              "waypoints",
+              "route_points",
+              "created_at"
+            ],
+            "properties": {
+              "activity_label": {
+                "type": "string"
+              },
+              "activity_type": {
+                "type": "string"
+              },
+              "created_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "distance_km": {
+                "type": "number",
+                "format": "float"
+              },
+              "distance_m": {
+                "type": "number",
+                "format": "double"
+              },
+              "estimated_kcal": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "estimated_sec": {
+                "type": "integer",
+                "format": "int32"
+              },
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "location_label": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "notes": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "route_points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RouteCoord"
+                }
+              },
+              "routing_mode": {
+                "type": "string"
+              },
+              "waypoints": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RouteCoord"
+                }
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
+      "ApiResponse_ActivityRouteListData": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ActivityRouteDto"
+                }
               }
             }
           },
@@ -6530,6 +6908,43 @@
           }
         }
       },
+      "ApiResponse_RouteSnapResponse": {
+        "type": "object",
+        "required": [
+          "status",
+          "data"
+        ],
+        "properties": {
+          "data": {
+            "type": "object",
+            "required": [
+              "snapped",
+              "distance_m",
+              "route_points"
+            ],
+            "properties": {
+              "distance_m": {
+                "type": "number",
+                "format": "double"
+              },
+              "route_points": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/RouteCoord"
+                }
+              },
+              "snapped": {
+                "type": "boolean"
+              }
+            }
+          },
+          "status": {
+            "type": "string",
+            "description": "Always `\"success\"`.",
+            "example": "success"
+          }
+        }
+      },
       "ApiResponse_ScanResult": {
         "type": "object",
         "required": [
@@ -8142,6 +8557,53 @@
               "string",
               "null"
             ]
+          }
+        }
+      },
+      "CreateRouteRequest": {
+        "type": "object",
+        "required": [
+          "name",
+          "activity_type",
+          "waypoints"
+        ],
+        "properties": {
+          "activity_type": {
+            "$ref": "#/components/schemas/ActivityType"
+          },
+          "location_label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "route_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteCoord"
+            }
+          },
+          "routing_mode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`\"road\"` | `\"freehand\"`"
+          },
+          "waypoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteCoord"
+            }
           }
         }
       },
@@ -10516,6 +10978,67 @@
           }
         }
       },
+      "RouteCoord": {
+        "type": "object",
+        "required": [
+          "lat",
+          "lng"
+        ],
+        "properties": {
+          "lat": {
+            "type": "number",
+            "format": "double"
+          },
+          "lng": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "RouteSnapRequest": {
+        "type": "object",
+        "required": [
+          "waypoints"
+        ],
+        "properties": {
+          "profile": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`\"foot\"` | `\"bike\"` (defaults to `\"foot\"`)."
+          },
+          "waypoints": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteCoord"
+            }
+          }
+        }
+      },
+      "RouteSnapResponse": {
+        "type": "object",
+        "required": [
+          "snapped",
+          "distance_m",
+          "route_points"
+        ],
+        "properties": {
+          "distance_m": {
+            "type": "number",
+            "format": "double"
+          },
+          "route_points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteCoord"
+            }
+          },
+          "snapped": {
+            "type": "boolean"
+          }
+        }
+      },
       "ScanForm": {
         "type": "object",
         "required": [
@@ -11931,6 +12454,15 @@
     },
     {
       "name": "reports"
+    },
+    {
+      "name": "wellbeing"
+    },
+    {
+      "name": "push"
+    },
+    {
+      "name": "admin"
     }
   ]
 }

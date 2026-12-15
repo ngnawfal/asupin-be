@@ -145,16 +145,6 @@ impl Scanner {
             .map_err(|e| AppError::Internal(e.into()))?
             .map_err(map_vision)?;
 
-        let scan_id = db::new_id();
-        let key = format!("scans/{user_id}/{scan_id}.jpg");
-        self.store
-            .put(
-                &StorePath::from(key.as_str()),
-                PutPayload::from(bytes::Bytes::from(img.jpeg.clone())),
-            )
-            .await
-            .map_err(|e| AppError::Internal(e.into()))?;
-
         let dets = {
             let _permit = self
                 .permits
@@ -163,6 +153,14 @@ impl Scanner {
                 .map_err(|e| AppError::Internal(e.into()))?;
             self.detector.detect(&img).await.map_err(map_vision)?
         };
+
+        let scan_id = db::new_id();
+        let key = format!("scans/{user_id}/{scan_id}.jpg");
+        let store_path = StorePath::from(key.as_str());
+        self.store
+            .put(&store_path, PutPayload::from(bytes::Bytes::from(img.jpeg)))
+            .await
+            .map_err(|e| AppError::Internal(e.into()))?;
 
         let labels: Vec<String> = dets
             .iter()
@@ -173,11 +171,16 @@ impl Scanner {
             })
             .collect();
         let foods: HashMap<String, db::scans::FoodItemRow> =
-            db::scans::items_by_yolo_labels(&state.db, &labels)
-                .await?
-                .into_iter()
-                .filter_map(|f| Some((f.yolo_label.clone()?, f)))
-                .collect();
+            match db::scans::items_by_yolo_labels(&state.db, &labels).await {
+                Ok(rows) => rows
+                    .into_iter()
+                    .filter_map(|f| Some((f.yolo_label.clone()?, f)))
+                    .collect(),
+                Err(e) => {
+                    let _ = self.store.delete(&store_path).await;
+                    return Err(e.into());
+                }
+            };
         let built = pipeline::build_items(
             &dets,
             img.width,
@@ -194,7 +197,7 @@ impl Scanner {
                 .collect::<Vec<_>>(),
         )
         .map_err(|e| AppError::Internal(e.into()))?;
-        db::scans::insert_scan(
+        if let Err(e) = db::scans::insert_scan(
             &state.db,
             scan_id,
             user_id,
@@ -203,7 +206,11 @@ impl Scanner {
             &raw,
             &serde_json::to_value(&result).map_err(|e| AppError::Internal(e.into()))?,
         )
-        .await?;
+        .await
+        {
+            let _ = self.store.delete(&store_path).await;
+            return Err(e.into());
+        }
         Ok(result)
     }
 }

@@ -38,7 +38,8 @@ use crate::{routes, state::AppState};
         (name = "auth"), (name = "meta"), (name = "profile"), (name = "account"),
         (name = "dashboard"), (name = "lokamakan"), (name = "tracker"), (name = "activity"),
         (name = "recommendations"), (name = "planner"), (name = "ai"),
-        (name = "education"), (name = "reports")
+        (name = "education"), (name = "reports"), (name = "wellbeing"), (name = "push"),
+        (name = "admin")
     )
 )]
 pub struct ApiDoc;

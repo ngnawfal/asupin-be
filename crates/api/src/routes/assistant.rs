@@ -1216,11 +1216,16 @@ async fn chat(
     ValidatedJson(req): ValidatedJson<ChatRequest>,
 ) -> ApiResult<ChatData> {
     // Safety first: before the AI-enabled check, the rate limit and any model call. Someone in
-    // distress always gets the same reviewed answer, even if the assistant is switched off.
+    // distress always gets the same reviewed answer, even if the assistant is switched off or
+    // onboarding is not completed yet.
     if domain::crisis::detect(&req.message) {
-        let uctx = ctx::load_user_ctx(&state, user.id).await?;
+        let display_name = db::users::find_by_id(&state.db, user.id)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|u| u.display_name);
         let data = ChatData {
-            reply: domain::crisis::reply(uctx.display_name.as_deref()),
+            reply: domain::crisis::reply(display_name.as_deref()),
             items: vec![],
             suggested_replies: domain::crisis::suggested_replies(),
             ai_used: false,
@@ -1231,7 +1236,13 @@ async fn chat(
             crisis: true,
             disclaimer: DISCLAIMER,
         };
-        persist_chat_turn(&state, user.id, req.message.trim(), &data, None).await;
+        if state
+            .limiter
+            .check(&format!("crisis-log:{}", user.id), 20, Duration::from_secs(3600))
+            .is_ok()
+        {
+            persist_chat_turn(&state, user.id, req.message.trim(), &data, None).await;
+        }
         tracing::warn!(user_id = %user.id, "chat: crisis message answered with the safety reply");
         return ok(data);
     }

@@ -7,7 +7,11 @@
 //! we already have. A cell is fetched at most once per [`FRESH_SECS`] (failures retry after
 //! [`RETRY_SECS`]), at most [`MAX_SYNCS_PER_HOUR`] times per hour overall.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{Mutex, OnceLock},
+    time::{Duration, Instant},
+};
 
 use db::coverage::{
     enrich_vendor_from_grab, find_matching_vendor_for_grab, names_match, upsert_grab_merchant,
@@ -535,8 +539,17 @@ async fn ingest_grab_merchants(
     Ok(synced)
 }
 
+const GRAB_MENU_CACHE_TTL: Duration = Duration::from_secs(6 * 3600);
+const GRAB_MENU_CACHE_MAX: usize = 300;
+
+fn grab_menu_cache() -> &'static Mutex<HashMap<String, (Instant, GrabMenu)>> {
+    static CACHE: OnceLock<Mutex<HashMap<String, (Instant, GrabMenu)>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
 /// Fetches the full live GrabFood menu for a linked vendor, caches its real dishes & full street
 /// address into the database so AI chat & LokaMakan benefit immediately, and returns the menu.
+/// Cached in memory per merchant for 6 hours to avoid hammering `grab.nawf.dev` on every click.
 pub async fn sync_grab_menu(
     state: &AppState,
     vendor_id: Uuid,
@@ -544,6 +557,14 @@ pub async fn sync_grab_menu(
     lat: f64,
     lng: f64,
 ) -> Option<GrabMenu> {
+    if let Ok(cache) = grab_menu_cache().lock() {
+        if let Some((fetched_at, menu)) = cache.get(grab_merchant_id) {
+            if fetched_at.elapsed() < GRAB_MENU_CACHE_TTL {
+                return Some(menu.clone());
+            }
+        }
+    }
+
     let grab = state.grab.as_ref()?;
     let menu = grab
         .menu(grab_merchant_id, lat, lng)
@@ -597,6 +618,16 @@ pub async fn sync_grab_menu(
                 }
             }
         }
+    }
+
+    if let Ok(mut cache) = grab_menu_cache().lock() {
+        if cache.len() >= GRAB_MENU_CACHE_MAX {
+            cache.retain(|_, (ts, _)| ts.elapsed() < GRAB_MENU_CACHE_TTL);
+            if cache.len() >= GRAB_MENU_CACHE_MAX {
+                cache.clear();
+            }
+        }
+        cache.insert(grab_merchant_id.to_owned(), (Instant::now(), menu.clone()));
     }
 
     Some(menu)

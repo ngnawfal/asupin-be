@@ -210,6 +210,11 @@ fn condition_noun(code: &str) -> Option<&'static str> {
         "hypertension" => Some("hipertensi"),
         "high_cholesterol" => Some("kolesterol"),
         "gout" => Some("asam urat"),
+        "heart_disease" => Some("jantung"),
+        "kidney_disease" => Some("ginjal"),
+        "fatty_liver" => Some("perlemakan hati"),
+        "ibs" => Some("IBS"),
+        "lactose_intolerance" => Some("intoleransi laktosa"),
         _ => None,
     }
 }
@@ -696,7 +701,13 @@ async fn recipe_fallback(
     let mut rows = db::recs::recipes(&state.db, Some(budget), true).await?;
     rows.retain(|r| {
         let tags = r.tags.iter().cloned().collect();
-        medical::evaluate(&rules, &uctx.medical, &tags).safe
+        let mut assessment = medical::assess_menu(&rules, &uctx.medical, Some(&tags));
+        if !uctx.medical.avoid_foods.is_empty() {
+            let steps_txt = r.steps.as_ref().map(|v| v.to_string()).unwrap_or_default();
+            let text = medical::food_haystack([r.title.as_str(), steps_txt.as_str()]);
+            assessment = medical::apply_avoid_foods(assessment, &uctx.medical, &text);
+        }
+        !assessment.is_excluded()
     });
     rows.sort_by(|a, b| {
         let ra = f64::from(a.protein_g) / (a.cost_idr.max(1) as f64);

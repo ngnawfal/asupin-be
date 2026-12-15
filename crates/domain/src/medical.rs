@@ -312,6 +312,11 @@ pub fn safe_badge(condition_code: &str) -> Option<&'static str> {
         "hypertension" => Some("Aman Hipertensi"),
         "high_cholesterol" => Some("Aman Kolesterol"),
         "gout" => Some("Aman Asam Urat"),
+        "heart_disease" => Some("Aman Jantung"),
+        "kidney_disease" => Some("Aman Ginjal"),
+        "fatty_liver" => Some("Aman Hati"),
+        "ibs" => Some("Aman IBS"),
+        "lactose_intolerance" => Some("Bebas Laktosa"),
         _ => None,
     }
 }

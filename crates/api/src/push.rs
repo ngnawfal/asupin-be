@@ -55,10 +55,28 @@ pub fn public_key(state: &AppState) -> Option<String> {
     Some(URL_SAFE_NO_PAD.encode(kp.public_key().public_key().to_bytes_uncompressed()))
 }
 
-/// Checks that a subscription's keys decode, before it is stored.
+/// Checks that a subscription's endpoint is a public HTTPS host (SSRF guard) and keys decode.
 pub fn validate_subscription(endpoint: &str, p256dh: &str, auth: &str) -> Result<(), PushError> {
-    if !endpoint.starts_with("https://") {
+    if !endpoint.starts_with("https://") || endpoint.len() > 2048 {
         return Err(PushError::BadSubscription("endpoint harus https".into()));
+    }
+    let parsed = reqwest::Url::parse(endpoint)
+        .map_err(|_| PushError::BadSubscription("endpoint tidak valid".into()))?;
+    if parsed.scheme() != "https" || !parsed.username().is_empty() || parsed.password().is_some() {
+        return Err(PushError::BadSubscription("endpoint harus https publik".into()));
+    }
+    let host = parsed
+        .host_str()
+        .ok_or_else(|| PushError::BadSubscription("endpoint tidak memiliki host".into()))?
+        .to_ascii_lowercase();
+    if host.parse::<std::net::IpAddr>().is_ok()
+        || host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+        || !host.contains('.')
+    {
+        return Err(PushError::BadSubscription("host endpoint tidak diizinkan".into()));
     }
     decode_keys(p256dh, auth).map(|_| ())
 }

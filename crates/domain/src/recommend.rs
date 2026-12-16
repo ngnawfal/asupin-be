@@ -19,11 +19,11 @@ const MIN_MEAL_PROTEIN_G: f64 = 12.0;
 
 pub const SLOTS: [MealSlot; 3] = [MealSlot::Pagi, MealSlot::Siang, MealSlot::Malam];
 
-/// Slot by local hour: before 10:00 Pagi, 10:00–15:00 Siang, after Malam (plan §8.1).
+/// Slot by local hour: 04:00–10:59 Pagi, 11:00–16:59 Siang, 17:00–03:59 Malam.
 pub fn slot_for_hour(hour: u32) -> MealSlot {
     match hour {
-        0..=9 => MealSlot::Pagi,
-        10..=14 => MealSlot::Siang,
+        4..=10 => MealSlot::Pagi,
+        11..=16 => MealSlot::Siang,
         _ => MealSlot::Malam,
     }
 }
@@ -314,9 +314,11 @@ mod tests {
     #[test]
     fn slots_follow_local_hour() {
         assert_eq!(slot_for_hour(7), MealSlot::Pagi);
-        assert_eq!(slot_for_hour(10), MealSlot::Siang);
-        assert_eq!(slot_for_hour(14), MealSlot::Siang);
-        assert_eq!(slot_for_hour(15), MealSlot::Malam);
+        assert_eq!(slot_for_hour(10), MealSlot::Pagi);
+        assert_eq!(slot_for_hour(11), MealSlot::Siang);
+        assert_eq!(slot_for_hour(15), MealSlot::Siang);
+        assert_eq!(slot_for_hour(16), MealSlot::Siang);
+        assert_eq!(slot_for_hour(17), MealSlot::Malam);
         assert_eq!(parse_slot("SIANG"), Some(MealSlot::Siang));
         assert_eq!(parse_slot("brunch"), None);
     }

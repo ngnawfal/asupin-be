@@ -199,15 +199,13 @@ fn default_session_title(act: ActivityType, local_hour: u32) -> String {
     format!("{} {}", act.label_id(), part)
 }
 
-/// Shared helper for Dashboard & Activity routes to compute today's recommendation.
-pub async fn build_recommendation(
-    state: &AppState,
+/// Pure helper that computes today's exercise recommendation from already-loaded daily totals.
+pub fn build_recommendation_from_totals(
     uctx: &ctx::UserCtx,
-) -> Result<ActivityRecommendationDto, AppError> {
-    let today = uctx.local_today();
-    let food = db::tracker::day_total(&state.db, uctx.user_id, today).await?;
-    let burned = db::activity::day_burned(&state.db, uctx.user_id, today).await?;
-
+    today: NaiveDate,
+    food: &db::tracker::DayTotals,
+    burned: &db::activity::DayBurned,
+) -> ActivityRecommendationDto {
     let p = &uctx.profile;
     let rec = recommend_exercise(&ExerciseRecommendInput {
         weight_kg: f64::from(p.weight_kg),
@@ -224,7 +222,7 @@ pub async fn build_recommendation(
         burned_today_kcal: burned.calories_burned,
     });
 
-    Ok(ActivityRecommendationDto {
+    ActivityRecommendationDto {
         date: today,
         status: rec.status,
         headline: rec.headline,
@@ -243,7 +241,20 @@ pub async fn build_recommendation(
         medical_notes: rec.medical_notes,
         options: rec.options,
         disclaimer: ACTIVITY_DISCLAIMER,
-    })
+    }
+}
+
+/// Shared helper for Dashboard & Activity routes to compute today's recommendation.
+pub async fn build_recommendation(
+    state: &AppState,
+    uctx: &ctx::UserCtx,
+) -> Result<ActivityRecommendationDto, AppError> {
+    let today = uctx.local_today();
+    let (food, burned) = tokio::try_join!(
+        db::tracker::day_total(&state.db, uctx.user_id, today),
+        db::activity::day_burned(&state.db, uctx.user_id, today),
+    )?;
+    Ok(build_recommendation_from_totals(uctx, today, &food, &burned))
 }
 
 // ---- Handlers -------------------------------------------------------------------------------

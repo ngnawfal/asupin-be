@@ -7,7 +7,7 @@ use utoipa::{IntoParams, ToSchema};
 use utoipa_axum::{router::OpenApiRouter, routes};
 
 use super::{
-    activity::{build_recommendation, ActivityRecommendationDto},
+    activity::{build_recommendation_from_totals, ActivityRecommendationDto},
     education::TipDto,
     lokamakan::validate_location,
     recommendations::{run_search, RecItem, SearchParams},
@@ -99,13 +99,25 @@ async fn summary(
     let today = uctx.local_today();
     let week_start =
         today - ChronoDuration::days(i64::from(today.weekday().num_days_from_monday()));
-    let days = db::tracker::daily_totals(
-        &state.db,
-        user.id,
-        week_start,
-        week_start + ChronoDuration::days(6),
-    )
-    .await?;
+    let (days, tips, user_row, burned) = tokio::try_join!(
+        db::tracker::daily_totals(
+            &state.db,
+            user.id,
+            week_start,
+            week_start + ChronoDuration::days(6),
+        ),
+        db::education::list_tips(
+            &state.db,
+            user.id,
+            &uctx.medical.conditions,
+            p.goal.as_str(),
+            None,
+            1,
+            0,
+        ),
+        db::users::find_by_id(&state.db, user.id),
+        db::activity::day_burned(&state.db, user.id, today),
+    )?;
     let t = days
         .iter()
         .find(|d| d.local_date == Some(today))
@@ -141,23 +153,9 @@ async fn summary(
         }
         _ => None,
     };
-    let tip = db::education::list_tips(
-        &state.db,
-        user.id,
-        &uctx.medical.conditions,
-        p.goal.as_str(),
-        None,
-        1,
-        0,
-    )
-    .await?
-    .into_iter()
-    .next()
-    .map(TipDto::from);
-    let user_row = db::users::find_by_id(&state.db, user.id).await?;
-    let burned = db::activity::day_burned(&state.db, user.id, today).await?;
+    let tip = tips.into_iter().next().map(TipDto::from);
     let net_calories = t.calories - burned.calories_burned;
-    let exercise_recommendation = build_recommendation(&state, &uctx).await.ok();
+    let exercise_recommendation = Some(build_recommendation_from_totals(&uctx, today, &t, &burned));
 
     ok(SummaryData {
         date: today,

@@ -1303,6 +1303,7 @@ async fn chat(
                         query_terms,
                         sort,
                         max_per_vendor: Some(1),
+                        medical_guard: true,
                     },
                 )
                 .await?,

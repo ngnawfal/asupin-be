@@ -3305,6 +3305,18 @@
               ],
               "minimum": 0
             }
+          },
+          {
+            "name": "medical_guard",
+            "in": "query",
+            "description": "Set to `false` to disable Medical Guard filtering for this request (default `true`).",
+            "required": false,
+            "schema": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -11240,6 +11252,13 @@
             ],
             "description": "`Pagi` | `Siang` | `Malam`; guessed from the user's local time when omitted.",
             "example": "Siang"
+          },
+          "medical_guard": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Set to `false` to disable Medical Guard filtering for this search (default `true`)."
           },
           "radius_m": {
             "type": [

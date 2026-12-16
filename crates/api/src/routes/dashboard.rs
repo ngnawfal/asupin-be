@@ -144,6 +144,7 @@ async fn summary(
                     query_terms: Vec::new(),
                     sort: crate::routes::recommendations::SortIntent::Default,
                     max_per_vendor: Some(1),
+                    medical_guard: true,
                 },
             )
             .await?

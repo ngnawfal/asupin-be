@@ -66,6 +66,8 @@ pub struct SearchRequest {
     pub radius_m: Option<u32>,
     /// Default 5, max 20.
     pub limit: Option<usize>,
+    /// Set to `false` to disable Medical Guard filtering for this search (default `true`).
+    pub medical_guard: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -74,6 +76,8 @@ pub struct TodayQuery {
     pub lng: f64,
     /// Default 5, max 20.
     pub limit: Option<usize>,
+    /// Set to `false` to disable Medical Guard filtering for this request (default `true`).
+    pub medical_guard: Option<bool>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -195,6 +199,8 @@ pub struct SearchParams {
     /// Max menus per vendor (defaults to `MAX_PER_VENDOR` when `None`; set to `Some(1)` in chat
     /// so every card represents a distinct restaurant).
     pub max_per_vendor: Option<usize>,
+    /// Whether Medical Guard filtering/warnings are active for this search (defaults to `true`).
+    pub medical_guard: bool,
 }
 
 struct Scored {
@@ -236,7 +242,7 @@ fn to_item(
     local: chrono::NaiveDateTime,
 ) -> RecItem {
     let c = &s.c;
-    let safe_for: Vec<&str> = if s.a.medical_safe == Some(true) {
+    let safe_for: Vec<&str> = if p.medical_guard && s.a.medical_safe == Some(true) {
         uctx.medical
             .conditions
             .iter()
@@ -260,11 +266,13 @@ fn to_item(
         .into_iter()
         .map(String::from)
         .collect();
-    tags.extend(
-        medical::safe_badges(&uctx.medical, &s.a)
-            .into_iter()
-            .map(String::from),
-    );
+    if p.medical_guard {
+        tags.extend(
+            medical::safe_badges(&uctx.medical, &s.a)
+                .into_iter()
+                .map(String::from),
+        );
+    }
     let mut reason = reason;
     let has_grab = c.grab_merchant_id.is_some();
     if has_grab {
@@ -412,14 +420,25 @@ pub async fn run_search(
             CANDIDATE_LIMIT,
         )
         .await?;
-        let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
-        let tags = MenuTags::load(state, &ids, &uctx.medical).await?;
+        let tags = if p.medical_guard {
+            let ids: Vec<Uuid> = cands.iter().map(|c| c.menu_id).collect();
+            Some(MenuTags::load(state, &ids, &uctx.medical).await?)
+        } else {
+            None
+        };
         let mut open_scored: Vec<(f32, Scored)> = Vec::new();
         let mut closed_scored: Vec<(f32, Scored)> = Vec::new();
         let mut matched_open_scored: Vec<(f32, Scored)> = Vec::new();
         let mut matched_closed_scored: Vec<(f32, Scored)> = Vec::new();
         for c in cands {
-            let a = tags.assess(&rules, &uctx.medical, c.menu_id, c.is_estimate);
+            let a = match &tags {
+                Some(t) => t.assess(&rules, &uctx.medical, c.menu_id, c.is_estimate),
+                None => MenuAssessment {
+                    medical_safe: None,
+                    penalty: 0.0,
+                    warnings: Vec::new(),
+                },
+            };
             if a.is_excluded() {
                 continue;
             }
@@ -579,8 +598,16 @@ pub async fn run_search(
         let ctx = LlmContext {
             budget_idr: p.budget_idr,
             meal_slot: recommend::slot_label(slot).to_string(),
-            conditions: uctx.medical.conditions.clone(),
-            allergens: uctx.medical.allergens.clone(),
+            conditions: if p.medical_guard {
+                uctx.medical.conditions.clone()
+            } else {
+                Vec::new()
+            },
+            allergens: if p.medical_guard {
+                uctx.medical.allergens.clone()
+            } else {
+                Vec::new()
+            },
         };
         if let Some(res) = llm.refine(&ctx, &cands).await {
             for item in &mut items {
@@ -607,7 +634,7 @@ pub async fn run_search(
             fallback = Some("radius_expanded");
         }
     } else {
-        home_recipes = recipe_fallback(state, uctx, p.budget_idr).await?;
+        home_recipes = recipe_fallback(state, uctx, p.budget_idr, p.medical_guard).await?;
         if !home_recipes.is_empty() {
             fallback = Some("home_recipes");
         } else {
@@ -622,17 +649,20 @@ pub async fn run_search(
                 500,
             )
             .await?;
-            let ids: Vec<Uuid> = wide.iter().map(|c| c.menu_id).collect();
-            let tags = MenuTags::load(state, &ids, &uctx.medical).await?;
-            min_price_nearby_idr = wide
-                .iter()
-                .filter(|c| {
-                    !tags
-                        .assess(&rules, &uctx.medical, c.menu_id, c.is_estimate)
-                        .is_excluded()
-                })
-                .map(|c| c.price_idr)
-                .min();
+            min_price_nearby_idr = if p.medical_guard {
+                let ids: Vec<Uuid> = wide.iter().map(|c| c.menu_id).collect();
+                let tags = MenuTags::load(state, &ids, &uctx.medical).await?;
+                wide.iter()
+                    .filter(|c| {
+                        !tags
+                            .assess(&rules, &uctx.medical, c.menu_id, c.is_estimate)
+                            .is_excluded()
+                    })
+                    .map(|c| c.price_idr)
+                    .min()
+            } else {
+                wide.iter().map(|c| c.price_idr).min()
+            };
         }
     }
 
@@ -677,7 +707,11 @@ pub async fn run_search(
             needs_this_meal: needs_dto(needs),
             remaining_today: needs_dto(remaining),
             searched_radius_m: used_radius,
-            active_guard_rules: active_rule_keys(&rules, &uctx.medical),
+            active_guard_rules: if p.medical_guard {
+                active_rule_keys(&rules, &uctx.medical)
+            } else {
+                Vec::new()
+            },
         },
         items,
         fallback,
@@ -693,22 +727,25 @@ async fn recipe_fallback(
     state: &AppState,
     uctx: &UserCtx,
     budget: i64,
+    medical_guard: bool,
 ) -> Result<Vec<RecipeDto>, AppError> {
     if budget <= 0 {
         return Ok(Vec::new());
     }
     let rules = state.rules();
     let mut rows = db::recs::recipes(&state.db, Some(budget), true).await?;
-    rows.retain(|r| {
-        let tags = r.tags.iter().cloned().collect();
-        let mut assessment = medical::assess_menu(&rules, &uctx.medical, Some(&tags));
-        if !uctx.medical.avoid_foods.is_empty() {
-            let steps_txt = r.steps.as_ref().map(|v| v.to_string()).unwrap_or_default();
-            let text = medical::food_haystack([r.title.as_str(), steps_txt.as_str()]);
-            assessment = medical::apply_avoid_foods(assessment, &uctx.medical, &text);
-        }
-        !assessment.is_excluded()
-    });
+    if medical_guard {
+        rows.retain(|r| {
+            let tags = r.tags.iter().cloned().collect();
+            let mut assessment = medical::assess_menu(&rules, &uctx.medical, Some(&tags));
+            if !uctx.medical.avoid_foods.is_empty() {
+                let steps_txt = r.steps.as_ref().map(|v| v.to_string()).unwrap_or_default();
+                let text = medical::food_haystack([r.title.as_str(), steps_txt.as_str()]);
+                assessment = medical::apply_avoid_foods(assessment, &uctx.medical, &text);
+            }
+            !assessment.is_excluded()
+        });
+    }
     rows.sort_by(|a, b| {
         let ra = f64::from(a.protein_g) / (a.cost_idr.max(1) as f64);
         let rb = f64::from(b.protein_g) / (b.cost_idr.max(1) as f64);
@@ -812,6 +849,7 @@ async fn search(
             query_terms: Vec::new(),
             sort: SortIntent::Default,
             max_per_vendor: Some(1),
+            medical_guard: req.medical_guard.unwrap_or(true),
         },
     )
     .await?)
@@ -853,6 +891,7 @@ async fn today(
             query_terms: Vec::new(),
             sort: SortIntent::Default,
             max_per_vendor: Some(1),
+            medical_guard: q.medical_guard.unwrap_or(true),
         },
     )
     .await?)

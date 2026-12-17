@@ -165,7 +165,17 @@ async fn ensure_grab_area(state: &AppState, lat: f64, lng: f64, radius_m: u32) {
     let key = format!("grab:{}", cell_key(lat, lng));
     match db::coverage::area_is_fresh(&state.db, &key).await {
         Ok(false) => {}
-        Ok(true) => return,
+        Ok(true) => {
+            // Cells synced before the extended keywords existed still get widened (own freshness key).
+            spawn_grab_extended(
+                state,
+                lat,
+                lng,
+                radius_m.clamp(2_000, 5_000),
+                Default::default(),
+            );
+            return;
+        }
         Err(e) => return tracing::warn!(error = %e, "grab area sync: freshness check failed"),
     }
     if state

@@ -1,5 +1,6 @@
 //! Mode Tanggal Tua: budget-constrained multi-day meal plan (plan §9).
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use axum::extract::State;
@@ -119,6 +120,13 @@ pub struct PlannedMealDto {
     pub title: String,
     pub price_idr: i64,
     pub nutrition: NutritionDto,
+    /// Cooking steps in order for `recipe` meals; empty for warung menus (and for plans saved
+    /// before steps were included).
+    #[serde(default)]
+    pub steps: Vec<String>,
+    /// `true` when this recipe needs a rice cooker.
+    #[serde(default)]
+    pub needs_rice_cooker: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
@@ -236,6 +244,8 @@ async fn create_plan(
         req.has_rice_cooker,
     )
     .await?;
+    // Steps by option id, so the plan can show how to cook each recipe it picked.
+    let mut recipe_info: HashMap<String, (Vec<String>, bool)> = HashMap::new();
     for r in recipes {
         let tagset = r.tags.iter().cloned().collect();
         let mut assessment = medical::assess_menu(&rules, &uctx.medical, Some(&tagset));
@@ -251,6 +261,17 @@ async fn create_plan(
         if slots.is_empty() {
             slots = vec![MealSlot::Pagi, MealSlot::Siang, MealSlot::Malam];
         }
+        let steps: Vec<String> = r
+            .steps
+            .as_ref()
+            .and_then(|v| v.as_array())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|s| s.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .unwrap_or_default();
+        recipe_info.insert(r.id.to_string(), (steps, r.needs_rice_cooker));
         options.push(SurvivalOption {
             id: r.id.to_string(),
             kind: OptionKind::Recipe,
@@ -323,22 +344,32 @@ async fn create_plan(
                 meals: d
                     .meals
                     .into_iter()
-                    .map(|m| PlannedMealDto {
-                        slot: slot_str(m.slot).to_string(),
-                        kind: match m.option.kind {
-                            OptionKind::Menu => "menu",
-                            OptionKind::Recipe => "recipe",
+                    .map(|m| {
+                        let (steps, needs_rice_cooker) = match m.option.kind {
+                            OptionKind::Recipe => {
+                                recipe_info.get(&m.option.id).cloned().unwrap_or_default()
+                            }
+                            OptionKind::Menu => Default::default(),
+                        };
+                        PlannedMealDto {
+                            slot: slot_str(m.slot).to_string(),
+                            kind: match m.option.kind {
+                                OptionKind::Menu => "menu",
+                                OptionKind::Recipe => "recipe",
+                            }
+                            .to_string(),
+                            id: m.option.id,
+                            title: m.option.title,
+                            price_idr: m.option.price_idr,
+                            nutrition: NutritionDto::new(
+                                m.option.calories,
+                                m.option.protein_g,
+                                m.option.carbs_g,
+                                m.option.fat_g,
+                            ),
+                            steps,
+                            needs_rice_cooker,
                         }
-                        .to_string(),
-                        id: m.option.id,
-                        title: m.option.title,
-                        price_idr: m.option.price_idr,
-                        nutrition: NutritionDto::new(
-                            m.option.calories,
-                            m.option.protein_g,
-                            m.option.carbs_g,
-                            m.option.fat_g,
-                        ),
                     })
                     .collect(),
             })

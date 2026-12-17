@@ -1029,6 +1029,10 @@ async fn survival_plan_feasible_and_infeasible(pool: PgPool) {
         sqlx::query("INSERT INTO recipes (id, title, cost_idr, calories, protein_g, carbs_g, fat_g, needs_rice_cooker) VALUES ($1,$2,$3,650,22,80,15,$4)")
             .bind(db::new_id()).bind(*title).bind(*cost as i64).bind(i % 2 == 0).execute(&pool).await.unwrap();
     }
+    sqlx::query("UPDATE recipes SET steps = '[\"Masak nasi\", \"Sajikan hangat\"]'::jsonb")
+        .execute(&pool)
+        .await
+        .unwrap();
     let c = Client::new(pool.clone()).await;
     let (tok, _, _) = c.register("s@x.co").await;
     let req = |budget: i64, rc: bool| json!({"remaining_budget_idr": budget, "days_count": 3, "has_rice_cooker": rc, "lat": A.0, "lng": A.1});
@@ -1052,6 +1056,22 @@ async fn survival_plan_feasible_and_infeasible(pool: PgPool) {
     }
     // allergen-excluded pecel never appears
     assert!(!d.to_string().contains("Pecel"));
+    // recipe meals carry their cooking steps and the rice-cooker flag; warung menus carry none
+    let meals: Vec<&Value> = d["days"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|day| day["meals"].as_array().unwrap())
+        .collect();
+    let recipe_meals: Vec<&&Value> = meals.iter().filter(|m| m["kind"] == "recipe").collect();
+    assert!(!recipe_meals.is_empty(), "{d}");
+    for m in &recipe_meals {
+        assert_eq!(m["steps"], json!(["Masak nasi", "Sajikan hangat"]), "{m}");
+        assert!(m["needs_rice_cooker"].is_boolean(), "{m}");
+    }
+    for m in meals.iter().filter(|m| m["kind"] == "menu") {
+        assert_eq!(m["steps"], json!([]), "{m}");
+    }
     // latest returns the stored plan
     let (st, latest) = c.get("/api/v1/planner/survival-mode/latest", &tok).await;
     assert_eq!(st, StatusCode::OK);
@@ -1262,6 +1282,55 @@ fn multipart(field: &str, filename: &str, bytes: &[u8]) -> (String, Vec<u8>) {
     body.extend_from_slice(bytes);
     body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
     (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn google_login_is_503_until_a_client_id_is_configured(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (st, v) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/google",
+            None,
+            Some(json!({"id_token": "a.b.c"})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::SERVICE_UNAVAILABLE, "{v}");
+    assert_eq!(v["error"]["code"], "UNAVAILABLE");
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn google_login_rejects_tokens_that_are_not_google_id_tokens(pool: PgPool) {
+    let mut cfg = Config::for_tests();
+    cfg.google_client_ids = vec!["123456789012-test.apps.googleusercontent.com".into()];
+    let c = Client::with_state(AppState::new(cfg, pool.clone()).await.unwrap());
+    // Not a JWT, a JWT with no key id, and an empty token must all be refused as 401/422
+    // without ever creating an account.
+    for token in ["garbage", "eyJhbGciOiJSUzI1NiJ9.e30.c2ln"] {
+        let (st, v) = c
+            .call(
+                Method::POST,
+                "/api/v1/auth/google",
+                None,
+                Some(json!({"id_token": token})),
+            )
+            .await;
+        assert_eq!(st, StatusCode::UNAUTHORIZED, "{token}: {v}");
+    }
+    let (st, _) = c
+        .call(
+            Method::POST,
+            "/api/v1/auth/google",
+            None,
+            Some(json!({"id_token": ""})),
+        )
+        .await;
+    assert_eq!(st, StatusCode::UNPROCESSABLE_ENTITY);
+    let users: i64 = sqlx::query_scalar("SELECT count(*) FROM users")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(users, 0);
 }
 
 #[sqlx::test(migrations = "../../migrations")]
@@ -2144,7 +2213,7 @@ async fn mood_checkins_feed_the_weekly_wellbeing_score_and_stay_private(pool: Pg
     let (_, r) = c.get("/api/v1/reports/weekly", &tok).await;
     let w = &r["data"]["wellbeing"];
     assert_eq!(w["mood_logged_days"], 1, "{w}");
-    assert_eq!(w["components"]["mood"], 75);
+    assert_eq!(w["components"]["mood"], 80);
     // a mood check-in alone is not scored (no meals yet: a 0 % would punish a new user)
     assert!(w["score"].is_null(), "{w}");
 

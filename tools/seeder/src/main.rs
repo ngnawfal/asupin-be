@@ -46,6 +46,10 @@ struct Args {
     /// on a live database.
     #[arg(long)]
     only_foods: bool,
+    /// Only (re)seed `recipes.csv` (upsert by title). Leaves everything else alone; use this on a
+    /// live database.
+    #[arg(long, conflicts_with = "only_foods")]
+    only_recipes: bool,
 }
 
 #[derive(Deserialize)]
@@ -257,6 +261,14 @@ async fn main() -> Result<()> {
     };
     let recipes: Vec<RecipeRow> = read_csv(&args.dir, "recipes.csv")?;
     let tips: Vec<TipRow> = read_csv(&args.dir, "tips.csv")?;
+
+    if args.only_recipes {
+        let mut tx = pool.begin().await?;
+        seed_recipes(&mut tx, &recipes, &tag_codes).await?;
+        tx.commit().await?;
+        println!("Seeder (--only-recipes): {} resep", recipes.len());
+        return Ok(());
+    }
 
     let mut tx = pool.begin().await?;
     let food_map = seed_food_items(&mut tx, &foods, &tag_codes).await?;

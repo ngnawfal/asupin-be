@@ -22,9 +22,12 @@
 //! # Floors and relaxation
 //!
 //! * calorie floor = `max(0.8·TDEE, BMR)`, protein floor = `0.8 g · weight`
-//! * if infeasible, variety constraints (same option at most once per day and
-//!   at most twice overall) are dropped first, then the calorie floor is
-//!   lowered `0.8·TDEE → 0.7·TDEE → BMR` (never below BMR).
+//! * variety is tried in tiers: every meal a different option (each option at
+//!   most once overall), then each option at most twice, then no limit. The
+//!   first tier that is feasible wins, so a plan only repeats a dish when the
+//!   budget and the available options force it.
+//! * if even the last tier is infeasible, the calorie floor is lowered
+//!   `0.8·TDEE → 0.7·TDEE → BMR` (never below BMR) and the tiers are retried.
 
 use std::collections::HashMap;
 
@@ -47,8 +50,11 @@ const PRICE_LAMBDA: f64 = 1e-5;
 const RATIO_PRICE_SMOOTHING: f64 = 500.0;
 /// Daily protein floor per kilogram of body weight, in grams.
 const PROTEIN_G_PER_KG: f64 = 0.8;
-/// Maximum number of times one option may be used across all days.
+/// Maximum number of times one option may be used across all days in the second variety tier.
 const MAX_REPEATS_TOTAL: usize = 2;
+/// Variety tiers, strictest first: `Some(n)` = one option at most `n` times overall (and at most
+/// once per day); `None` = no variety limit.
+const VARIETY_LADDER: [Option<usize>; 3] = [Some(1), Some(MAX_REPEATS_TOTAL), None];
 /// Row scaling for numerical stability of the solver.
 const PRICE_SCALE: f64 = 1_000.0;
 const KCAL_SCALE: f64 = 100.0;
@@ -192,7 +198,8 @@ struct Candidate {
 struct Attempt {
     kcal_floor: f64,
     protein_floor: f64,
-    variety: bool,
+    /// See [`VARIETY_LADDER`].
+    max_uses: Option<usize>,
 }
 
 /// What the model optimises.
@@ -383,8 +390,8 @@ fn solve_model(
         model.add_constraint(protein.geq(attempt.protein_floor));
     }
 
-    // Variety: once per day, at most MAX_REPEATS_TOTAL times overall.
-    if attempt.variety {
+    // Variety: once per day, at most `max_uses` times overall.
+    if let Some(max_uses) = attempt.max_uses {
         let mut overall: HashMap<usize, Vec<Variable>> = HashMap::new();
         for day_vars in &vars {
             let mut daily: HashMap<usize, Vec<Variable>> = HashMap::new();
@@ -402,15 +409,12 @@ fn solve_model(
                 model.add_constraint(sum.leq(1.0));
             }
         }
-        for group in overall
-            .into_values()
-            .filter(|g| g.len() > MAX_REPEATS_TOTAL)
-        {
+        for group in overall.into_values().filter(|g| g.len() > max_uses) {
             let mut sum = Expression::with_capacity(group.len());
             for var in group {
                 sum.add_mul(1.0, var);
             }
-            model.add_constraint(sum.leq(MAX_REPEATS_TOTAL as f64));
+            model.add_constraint(sum.leq(max_uses as f64));
         }
     }
 
@@ -519,17 +523,17 @@ pub fn solve(input: &SurvivalInput) -> Result<SurvivalPlan, SurvivalError> {
             budget: input.remaining_budget_idr,
         };
         for (level, &kcal_floor) in floors.iter().enumerate() {
-            for variety in [true, false] {
+            for max_uses in VARIETY_LADDER {
                 let attempt = Attempt {
                     kcal_floor,
                     protein_floor,
-                    variety,
+                    max_uses,
                 };
                 let Some(selection) = solve_model(input, &candidates, attempt, goal) else {
                     continue;
                 };
                 let mut notes = Vec::new();
-                if !variety {
+                if max_uses.is_none() {
                     notes.push(
                         "Variasi menu tidak bisa dipenuhi dengan anggaran dan pilihan yang \
                          tersedia, jadi menu yang sama bisa muncul lebih dari sekali."
@@ -557,7 +561,7 @@ pub fn solve(input: &SurvivalInput) -> Result<SurvivalPlan, SurvivalError> {
         let attempt = Attempt {
             kcal_floor: *floors.last().unwrap_or(&input.bmr_kcal),
             protein_floor,
-            variety: false,
+            max_uses: None,
         };
         solve_model(input, &candidates, attempt, Goal::CheapestPlan).map(|selection| {
             selection
@@ -802,6 +806,52 @@ mod tests {
         assert!(!plan.relaxed);
         assert!(plan.notes.iter().any(|n| n.contains("Variasi")));
         assert_eq!(plan.days.len(), 3);
+    }
+
+    #[test]
+    fn every_meal_is_a_different_option_when_the_pool_allows_it() {
+        // 24 options for 2 days x 3 slots: nothing has to repeat, so nothing may.
+        let options: Vec<SurvivalOption> = (0..24)
+            .map(|i| {
+                option(
+                    &format!("o{i}"),
+                    5_000 + (i as i64 % 4) * 500,
+                    600 + (i % 5) * 20,
+                    22.0 + (i % 3) as f32,
+                    &SLOTS,
+                )
+            })
+            .collect();
+        let input = SurvivalInput {
+            remaining_budget_idr: 60_000,
+            days: 2,
+            bmr_kcal: 1500.0,
+            tdee_kcal: 2000.0,
+            weight_kg: 60.0,
+            options,
+        };
+        let plan = solve(&input).expect("feasible");
+        let ids: std::collections::HashSet<&str> = plan
+            .days
+            .iter()
+            .flat_map(|d| d.meals.iter().map(|m| m.option.id.as_str()))
+            .collect();
+        assert_eq!(ids.len(), 6, "all six meals must be different options");
+        assert!(plan.notes.is_empty());
+    }
+
+    #[test]
+    fn a_two_week_plan_still_solves_quickly_across_the_variety_tiers() {
+        let input = blueprint_input(14 * 28_000, 14);
+        let started = Instant::now();
+        let plan = solve(&input).expect("feasible");
+        assert!(
+            started.elapsed().as_secs_f64() < 5.0,
+            "took {:?}",
+            started.elapsed()
+        );
+        assert_eq!(plan.days.len(), 14);
+        assert_variety(&plan);
     }
 
     #[test]

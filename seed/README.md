@@ -7,7 +7,7 @@
 - `vendors.csv`: 30 vendor demo di pusat Semarang (-6.9825, 110.4093); area lain otomatis diperkaya dari Google Maps + GrabFood.
 - `menus.csv` & `menu_components.csv`: menu terverifikasi demo; gizi dihitung seeder dari komponen `food_items`.
 - `menus_manual.csv`: menu contoh tanpa komponen (jalur "unverified").
-- `recipes.csv`: resep hemat anak kos untuk fallback *Mode Tanggal Tua*.
+- `recipes.csv`: 47 resep hemat anak kos (langkah masak, biaya, gizi, tag Medical Guard) untuk *Mode Tanggal Tua*. Biaya dan gizi adalah **estimasi** porsi satu kali makan, bukan hasil hitung TKPI. `cargo run -p seeder -- --only-recipes` memperbarui resep saja (upsert per judul) tanpa menyentuh vendor, menu, atau pengguna.
 - `tips.csv`: artikel singkat edukasi gizi & kondisi medis.
 
 Jalankan: `cargo run -p seeder` (opsi `--dir`, `--database-url`); idempoten, menjalankan migrasi dulu, juga membuat akun demo.

@@ -28,8 +28,10 @@
 //!   budget and the available options force it.
 //! * while variety is enforced (the first two tiers) one main-ingredient family (telur, ayam, tempe,
 //!   ...) may fill at most one meal per day on average, so a plan is not eggs all week.
-//! * if even the last tier is infeasible, the calorie floor is lowered
-//!   `0.8·TDEE → 0.7·TDEE → BMR` (never below BMR) and the tiers are retried.
+//! * variety is worth more than the full calorie floor: every limited variety tier is tried at
+//!   each calorie floor `0.8·TDEE → 0.7·TDEE → BMR` (never below BMR) before the plan is
+//!   allowed to repeat a dish without limit. A guest with a narrow pool (GERD plus a rice cooker)
+//!   therefore gets different meals at a lower calorie floor, not one meal nine times.
 
 use std::collections::HashMap;
 
@@ -596,36 +598,39 @@ fn solve_with(
         let goal = Goal::BestPlan {
             budget: input.remaining_budget_idr,
         };
-        for (level, &kcal_floor) in floors.iter().enumerate() {
-            for &max_uses in ladder {
-                if max_uses == Some(3) && input.days > MAX_DAYS_FOR_THIRD_TIER {
-                    continue;
+        // Limited-variety tiers first (at every calorie floor), the unlimited tier last.
+        for unlimited in [false, true] {
+            for (level, &kcal_floor) in floors.iter().enumerate() {
+                for &max_uses in ladder.iter().filter(|u| u.is_none() == unlimited) {
+                    if max_uses == Some(3) && input.days > MAX_DAYS_FOR_THIRD_TIER {
+                        continue;
+                    }
+                    let attempt = Attempt {
+                        kcal_floor,
+                        protein_floor,
+                        max_uses,
+                    };
+                    let Some(selection) = solve_model(input, &candidates, attempt, goal) else {
+                        continue;
+                    };
+                    let mut notes = Vec::new();
+                    if max_uses.is_none() {
+                        notes.push(
+                            "Variasi menu tidak bisa dipenuhi dengan anggaran dan pilihan yang \
+                             tersedia, jadi menu yang sama bisa muncul lebih dari sekali."
+                                .to_owned(),
+                        );
+                    }
+                    let relaxed = level > 0;
+                    if relaxed {
+                        notes.push(format!(
+                            "Anggaran terlalu ketat untuk target kalori normal, jadi batas kalori \
+                             harian diturunkan menjadi {} kkal.",
+                            kcal_floor.round() as i64
+                        ));
+                    }
+                    return Ok(build_plan(input, &candidates, &selection, relaxed, notes));
                 }
-                let attempt = Attempt {
-                    kcal_floor,
-                    protein_floor,
-                    max_uses,
-                };
-                let Some(selection) = solve_model(input, &candidates, attempt, goal) else {
-                    continue;
-                };
-                let mut notes = Vec::new();
-                if max_uses.is_none() {
-                    notes.push(
-                        "Variasi menu tidak bisa dipenuhi dengan anggaran dan pilihan yang \
-                         tersedia, jadi menu yang sama bisa muncul lebih dari sekali."
-                            .to_owned(),
-                    );
-                }
-                let relaxed = level > 0;
-                if relaxed {
-                    notes.push(format!(
-                        "Anggaran terlalu ketat untuk target kalori normal, jadi batas kalori \
-                         harian diturunkan menjadi {} kkal.",
-                        kcal_floor.round() as i64
-                    ));
-                }
-                return Ok(build_plan(input, &candidates, &selection, relaxed, notes));
             }
         }
     }
@@ -885,6 +890,35 @@ mod tests {
         assert!(!plan.relaxed);
         assert!(plan.notes.iter().any(|n| n.contains("Variasi")));
         assert_eq!(plan.days.len(), 3);
+    }
+
+    #[test]
+    fn variety_is_preferred_over_the_full_calorie_floor() {
+        // One heavy option meets the full floor but can only be used on its own for every meal;
+        // six lighter ones only reach the floor when it is lowered. The plan must pick the
+        // varied meals at the lower floor instead of repeating the heavy one nine times.
+        let mut options = vec![option("heavy", 4_000, 700, 25.0, &SLOTS)];
+        options.extend((0..6).map(|i| option(&format!("light{i}"), 5_000, 550, 25.0, &SLOTS)));
+        let input = SurvivalInput {
+            remaining_budget_idr: 300_000,
+            days: 3,
+            bmr_kcal: 1500.0,
+            tdee_kcal: 2400.0,
+            weight_kg: 60.0,
+            options,
+        };
+        let plan = solve(&input).expect("feasible");
+        assert!(plan.relaxed, "the calorie floor must be lowered to keep variety");
+        assert!(
+            !plan.notes.iter().any(|n| n.contains("Variasi")),
+            "variety must be kept"
+        );
+        let mut uses: HashMap<&str, usize> = HashMap::new();
+        for meal in plan.days.iter().flat_map(|d| &d.meals) {
+            *uses.entry(meal.option.id.as_str()).or_default() += 1;
+        }
+        // Nine meals with at most three uses each: the heavy option cannot fill the plan.
+        assert!(uses.values().all(|&n| n <= 3), "no option more than three times: {uses:?}");
     }
 
     #[test]

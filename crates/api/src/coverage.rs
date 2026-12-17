@@ -24,7 +24,7 @@ use serde_json::{json, Value};
 use uuid::Uuid;
 
 use crate::{
-    grab::{group_thousands, GrabMenu, GrabMerchant},
+    grab::{group_thousands, GrabError, GrabMenu, GrabMerchant},
     state::AppState,
 };
 
@@ -33,6 +33,12 @@ const QUERY_FRESH_SECS: i64 = 7 * 24 * 3600;
 const RETRY_SECS: i64 = 10 * 60;
 const MAX_SYNCS_PER_HOUR: u32 = 60;
 const FETCH_RADIUS_M: u32 = 2_500;
+/// Extra GrabFood keywords pulled in the background after the two inline ones ("makanan", "nasi").
+/// Measured around Tembalang: the two inline queries reach about 60 merchants, these add up to ~290.
+const GRAB_EXTRA_QUERIES: &[&str] = &["ayam", "mie", "bakso", "geprek", "sate", "soto", "kopi"];
+/// GrabFood answers HTTP 429 to bursts (28 quick calls tripped it), so extra queries run one at a time.
+const GRAB_EXTRA_GAP: Duration = Duration::from_secs(2);
+const MAX_EXTRA_SYNCS_PER_HOUR: u32 = 6;
 /// Per mirror: public Overpass instances are often overloaded, so fail over quickly.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(10);
 const USER_AGENT: &str = "asupin-backend/0.1 (+https://github.com/ngnawfal/asupin-be)";
@@ -183,9 +189,9 @@ async fn ensure_grab_area(state: &AppState, lat: f64, lng: f64, radius_m: u32) {
     };
 
     let fetch_r = radius_m.clamp(2_000, 5_000);
+    let mut seen_ids = std::collections::HashSet::new();
     let result = async {
         let mut all_merchants: Vec<GrabMerchant> = Vec::new();
-        let mut seen_ids = std::collections::HashSet::new();
         // Run two broad GrabFood queries in parallel for strong Indonesian eatery coverage.
         let (r1, r2) = tokio::join!(
             grab.search(lat, lng, "makanan", 0, 24),
@@ -229,6 +235,118 @@ async fn ensure_grab_area(state: &AppState, lat: f64, lng: f64, radius_m: u32) {
     if let Err(e) = db::coverage::mark_area(&state.db, &record).await {
         tracing::warn!(error = %e, "grab area sync: could not record result");
     }
+    if result.is_ok() {
+        spawn_grab_extended(state, lat, lng, fetch_r, seen_ids);
+    }
+}
+
+/// Widens a cell's GrabFood coverage with more keywords, off the request path. One keyword at a time with a
+/// pause between them (GrabFood rate-limits bursts); each batch is stored as soon as it arrives so a stop
+/// halfway still keeps what was fetched. Only one extended sync runs at a time, at most
+/// `MAX_EXTRA_SYNCS_PER_HOUR` per hour, and a cell is refreshed at most once per week.
+fn spawn_grab_extended(
+    state: &AppState,
+    lat: f64,
+    lng: f64,
+    fetch_r: u32,
+    mut seen_ids: std::collections::HashSet<String>,
+) {
+    if state.grab.is_none() {
+        return;
+    }
+    let state = state.clone();
+    tokio::spawn(async move {
+        let Some(grab) = state.grab.clone() else {
+            return;
+        };
+        let key = format!("grabx:{}", cell_key(lat, lng));
+        match db::coverage::area_is_fresh(&state.db, &key).await {
+            Ok(false) => {}
+            Ok(true) => return,
+            Err(e) => {
+                return tracing::warn!(error = %e, "grab extended sync: freshness check failed")
+            }
+        }
+        if state
+            .limiter
+            .check(
+                "grab-extra",
+                MAX_EXTRA_SYNCS_PER_HOUR,
+                Duration::from_secs(3600),
+            )
+            .is_err()
+        {
+            return;
+        }
+        let claimed = state
+            .syncing
+            .lock()
+            .map(|mut s| {
+                if s.iter().any(|k| k.starts_with("grabx:")) {
+                    false
+                } else {
+                    s.insert(key.clone())
+                }
+            })
+            .unwrap_or(false);
+        if !claimed {
+            return;
+        }
+        let _guard = InFlight {
+            state: &state,
+            key: key.clone(),
+        };
+
+        let mut stored = 0usize;
+        let mut completed = true;
+        for (n, keyword) in GRAB_EXTRA_QUERIES.iter().enumerate() {
+            if n > 0 {
+                tokio::time::sleep(GRAB_EXTRA_GAP).await;
+            }
+            match grab.search(lat, lng, keyword, 0, 24).await {
+                Ok(data) => {
+                    let fresh: Vec<GrabMerchant> = data
+                        .items
+                        .into_iter()
+                        .filter(|m| seen_ids.insert(m.id.clone()))
+                        .collect();
+                    match ingest_grab_merchants(&state, lat, lng, fetch_r, &fresh).await {
+                        Ok(n) => stored += n,
+                        Err(e) => {
+                            tracing::warn!(error = %e, keyword, "grab extended sync: ingest failed")
+                        }
+                    }
+                }
+                Err(GrabError::Upstream { status, message }) => {
+                    tracing::warn!(status, %message, keyword, "grab extended sync stopped by upstream");
+                    completed = false;
+                    break;
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, keyword, "grab extended sync: search failed");
+                    completed = false;
+                    break;
+                }
+            }
+        }
+        tracing::info!(lat, lng, stored, completed, "area widened from GrabFood");
+        let record = db::coverage::AreaSync {
+            cell_key: &key,
+            lat,
+            lng,
+            source: "grab",
+            vendors_found: i32::try_from(stored).unwrap_or(i32::MAX),
+            ok: completed,
+            fresh_for_secs: if completed {
+                QUERY_FRESH_SECS
+            } else {
+                RETRY_SECS
+            },
+        };
+        if let Err(e) = db::coverage::mark_area(&state.db, &record).await {
+            tracing::warn!(error = %e, "grab extended sync: could not record result");
+        }
+    });
 }
 
 /// Dynamically fetches places matching a specific user search query (e.g. `"ayam geprek"`,

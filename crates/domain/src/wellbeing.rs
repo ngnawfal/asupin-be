@@ -30,7 +30,8 @@ pub struct Components {
     pub nutrition: Option<i32>,
     /// 100 while within the weekly budget, falling as spending exceeds it.
     pub budget: i32,
-    /// Mean mood mapped to 0–100; `None` without check-ins.
+    /// Mean mood as a share of the 1–5 scale (1 → 20, 3 → 60, 5 → 100), so even the lowest
+    /// check-in counts as data instead of reading as 0; `None` without check-ins.
     pub mood: Option<i32>,
 }
 
@@ -136,7 +137,7 @@ pub fn compute(
     let stresses: Vec<f64> = moods.iter().filter_map(|m| m.stress).collect();
     let avg_stress =
         (!stresses.is_empty()).then(|| stresses.iter().sum::<f64>() / stresses.len() as f64);
-    let mood_component = avg_mood.map(|m| pct((m - 1.0) / 4.0 * 100.0));
+    let mood_component = avg_mood.map(|m| pct(m / 5.0 * 100.0));
 
     // A score needs at least one behavioural component (regularity or nutrition). Components
     // without data are left out and the remaining weights are renormalised, so a new user is
@@ -269,6 +270,26 @@ mod tests {
     }
 
     #[test]
+    fn the_lowest_mood_still_registers_and_moves_the_score() {
+        // Two finished days with a single meal each: low regularity and nutrition, full budget.
+        let meals = vec![meal(7, 1, 800.0), meal(8, 1, 800.0)];
+        let before = compute(d(7), d(9), &meals, &[], 2000.0, 60.0, 210_000);
+        let after = compute(d(7), d(9), &meals, &[mood(8, 1.0)], 2000.0, 60.0, 210_000);
+        assert!(before.score.is_some() && after.score.is_some());
+        assert_eq!(after.components.mood, Some(20));
+        assert_ne!(
+            before.score, after.score,
+            "a mood 1 check-in must change the score"
+        );
+        assert_eq!(
+            compute(d(7), d(9), &meals, &[mood(8, 5.0)], 2000.0, 60.0, 210_000)
+                .components
+                .mood,
+            Some(100)
+        );
+    }
+
+    #[test]
     fn mood_changes_the_blend_and_skipped_meals_lower_regularity() {
         let meals = vec![meal(7, 3, 2000.0), meal(8, 1, 900.0), meal(9, 3, 2000.0)];
         let moods = vec![mood(7, 1.0), mood(8, 1.0), mood(9, 2.0)];
@@ -316,7 +337,7 @@ mod tests {
     fn mood_alone_gives_no_score_but_keeps_the_mood_component() {
         let w = compute(d(7), d(9), &[], &[mood(9, 2.0)], 2000.0, 60.0, 210_000);
         assert_eq!(w.score, None);
-        assert_eq!(w.components.mood, Some(25));
+        assert_eq!(w.components.mood, Some(40));
     }
 
     #[test]

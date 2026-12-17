@@ -57,6 +57,9 @@ const MAX_REPEATS_TOTAL: usize = 2;
 /// Variety tiers, strictest first: `Some(n)` = one option at most `n` times overall (and at most
 /// once per day); `None` = no variety limit.
 const VARIETY_LADDER: [Option<usize>; 4] = [Some(1), Some(MAX_REPEATS_TOTAL), Some(3), None];
+/// The "at most three uses" tier is skipped above this many days: on a 14-day plan its
+/// branch-and-bound search did not finish within the API's time limit.
+const MAX_DAYS_FOR_THIRD_TIER: u32 = 10;
 /// Row scaling for numerical stability of the solver.
 const PRICE_SCALE: f64 = 1_000.0;
 const KCAL_SCALE: f64 = 100.0;
@@ -582,6 +585,9 @@ pub fn solve(input: &SurvivalInput) -> Result<SurvivalPlan, SurvivalError> {
         };
         for (level, &kcal_floor) in floors.iter().enumerate() {
             for max_uses in VARIETY_LADDER {
+                if max_uses == Some(3) && input.days > MAX_DAYS_FOR_THIRD_TIER {
+                    continue;
+                }
                 let attempt = Attempt {
                     kcal_floor,
                     protein_floor,

@@ -559,6 +559,19 @@ fn build_plan(
 /// [`SurvivalError::Infeasible`] when no plan fits even after dropping the
 /// variety constraints and lowering the calorie floor down to BMR.
 pub fn solve(input: &SurvivalInput) -> Result<SurvivalPlan, SurvivalError> {
+    solve_with(input, &VARIETY_LADDER)
+}
+
+/// Fast fallback for when [`solve`] takes too long: one model without any variety limit (the
+/// plan says so in its notes). It is the last tier of [`solve`], which is cheap on its own.
+pub fn solve_basic(input: &SurvivalInput) -> Result<SurvivalPlan, SurvivalError> {
+    solve_with(input, &[None])
+}
+
+fn solve_with(
+    input: &SurvivalInput,
+    ladder: &[Option<usize>],
+) -> Result<SurvivalPlan, SurvivalError> {
     validate(input)?;
 
     let protein_floor = PROTEIN_G_PER_KG * input.weight_kg;
@@ -584,7 +597,7 @@ pub fn solve(input: &SurvivalInput) -> Result<SurvivalPlan, SurvivalError> {
             budget: input.remaining_budget_idr,
         };
         for (level, &kcal_floor) in floors.iter().enumerate() {
-            for max_uses in VARIETY_LADDER {
+            for &max_uses in ladder {
                 if max_uses == Some(3) && input.days > MAX_DAYS_FOR_THIRD_TIER {
                     continue;
                 }
@@ -933,6 +946,14 @@ mod tests {
                 day.meals.iter().map(|m| m.option.id.as_str()).collect();
             assert_eq!(ids.len(), 3, "repeat within day {}", day.day);
         }
+    }
+
+    #[test]
+    fn solve_basic_gives_a_plan_without_variety_and_says_so() {
+        let plan = solve_basic(&blueprint_input(60_000, 3)).expect("feasible");
+        assert_eq!(plan.days.len(), 3);
+        assert!(plan.total_cost_idr <= 60_000);
+        assert!(plan.notes.iter().any(|n| n.contains("Variasi")));
     }
 
     #[test]

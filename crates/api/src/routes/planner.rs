@@ -296,15 +296,34 @@ async fn create_plan(
         weight_kg: f64::from(uctx.profile.weight_kg),
         options,
     };
-    let solved = tokio::time::timeout(
+    let too_slow = || {
+        AppError::Unavailable("Perhitungan rencana terlalu lama, coba kurangi jumlah hari".into())
+    };
+    // The variety search can blow up on tight budgets. If it misses the deadline, fall back to
+    // the plain model (no variety limits), which is cheap, so the user still gets a plan.
+    let full_input = input.clone();
+    let solved = match tokio::time::timeout(
         SOLVE_TIMEOUT,
-        tokio::task::spawn_blocking(move || survival::solve(&input)),
+        tokio::task::spawn_blocking(move || survival::solve(&full_input)),
     )
     .await
-    .map_err(|_| {
-        AppError::Unavailable("Perhitungan rencana terlalu lama, coba kurangi jumlah hari".into())
-    })?
-    .map_err(|e| AppError::Internal(e.into()))?;
+    {
+        Ok(joined) => joined.map_err(|e| AppError::Internal(e.into()))?,
+        Err(_) => {
+            tracing::warn!(
+                days = input.days,
+                budget = input.remaining_budget_idr,
+                "variety solve timed out; falling back to the basic model"
+            );
+            tokio::time::timeout(
+                SOLVE_TIMEOUT,
+                tokio::task::spawn_blocking(move || survival::solve_basic(&input)),
+            )
+            .await
+            .map_err(|_| too_slow())?
+            .map_err(|e| AppError::Internal(e.into()))?
+        }
+    };
 
     let plan = match solved {
         Ok(p) => p,

@@ -57,9 +57,9 @@ const MAX_REPEATS_TOTAL: usize = 2;
 /// Variety tiers, strictest first: `Some(n)` = one option at most `n` times overall (and at most
 /// once per day); `None` = no variety limit.
 const VARIETY_LADDER: [Option<usize>; 4] = [Some(1), Some(MAX_REPEATS_TOTAL), Some(3), None];
-/// The "at most three uses" tier is skipped above this many days: on a 14-day plan its
-/// branch-and-bound search did not finish within the API's time limit.
-const MAX_DAYS_FOR_THIRD_TIER: u32 = 10;
+/// The "at most three uses" tier is skipped above this many days: on 10- and 14-day plans its
+/// branch-and-bound search did not finish within the API's time limit (7 days: ~0.7 s).
+const MAX_DAYS_FOR_THIRD_TIER: u32 = 7;
 /// Row scaling for numerical stability of the solver.
 const PRICE_SCALE: f64 = 1_000.0;
 const KCAL_SCALE: f64 = 100.0;
@@ -908,14 +908,14 @@ mod tests {
 
     #[test]
     fn long_plans_degrade_gradually_instead_of_repeating_one_dish() {
-        // Twelve options for ten days: "at most twice" would need 15 distinct, "at most three
-        // times" needs 10, so the plan must settle on three uses rather than drop all variety.
-        let options: Vec<SurvivalOption> = (0..12)
+        // Nine options for seven days: "at most twice" would need 11 distinct, "at most three
+        // times" needs 7, so the plan must settle on three uses rather than drop all variety.
+        let options: Vec<SurvivalOption> = (0..9)
             .map(|i| option(&format!("o{i}"), 6_000, 650, 25.0, &SLOTS))
             .collect();
         let input = SurvivalInput {
-            remaining_budget_idr: 600_000,
-            days: 10,
+            remaining_budget_idr: 400_000,
+            days: 7,
             bmr_kcal: 1500.0,
             tdee_kcal: 2000.0,
             weight_kg: 60.0,

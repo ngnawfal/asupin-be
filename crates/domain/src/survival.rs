@@ -23,7 +23,7 @@
 //!
 //! * calorie floor = `max(0.8·TDEE, BMR)`, protein floor = `0.8 g · weight`
 //! * variety is tried in tiers: every meal a different option (each option at
-//!   most once overall), then each option at most twice, then no limit. The
+//!   most once overall), then at most twice, then at most three times, then no limit. The
 //!   first tier that is feasible wins, so a plan only repeats a dish when the
 //!   budget and the available options force it.
 //! * while variety is enforced (the first two tiers) one main-ingredient family (telur, ayam, tempe,
@@ -56,7 +56,7 @@ const PROTEIN_G_PER_KG: f64 = 0.8;
 const MAX_REPEATS_TOTAL: usize = 2;
 /// Variety tiers, strictest first: `Some(n)` = one option at most `n` times overall (and at most
 /// once per day); `None` = no variety limit.
-const VARIETY_LADDER: [Option<usize>; 3] = [Some(1), Some(MAX_REPEATS_TOTAL), None];
+const VARIETY_LADDER: [Option<usize>; 4] = [Some(1), Some(MAX_REPEATS_TOTAL), Some(3), None];
 /// Row scaling for numerical stability of the solver.
 const PRICE_SCALE: f64 = 1_000.0;
 const KCAL_SCALE: f64 = 100.0;
@@ -856,9 +856,10 @@ mod tests {
         assert!(plan.notes.is_empty());
         assert_variety(&plan);
 
-        // Only three options for nine meals: variety cannot hold (max 6 uses).
+        // Only two options for nine meals: three different meals a day are impossible, so the
+        // variety limits cannot hold at any tier.
         let tight = SurvivalInput {
-            options: three_slot_options(700),
+            options: three_slot_options(700).into_iter().take(2).collect(),
             ..input
         };
         let plan = solve(&tight).expect("feasible once variety is dropped");
@@ -897,6 +898,35 @@ mod tests {
             .collect();
         assert_eq!(ids.len(), 6, "all six meals must be different options");
         assert!(plan.notes.is_empty());
+    }
+
+    #[test]
+    fn long_plans_degrade_gradually_instead_of_repeating_one_dish() {
+        // Twelve options for ten days: "at most twice" would need 15 distinct, "at most three
+        // times" needs 10, so the plan must settle on three uses rather than drop all variety.
+        let options: Vec<SurvivalOption> = (0..12)
+            .map(|i| option(&format!("o{i}"), 6_000, 650, 25.0, &SLOTS))
+            .collect();
+        let input = SurvivalInput {
+            remaining_budget_idr: 600_000,
+            days: 10,
+            bmr_kcal: 1500.0,
+            tdee_kcal: 2000.0,
+            weight_kg: 60.0,
+            options,
+        };
+        let plan = solve(&input).expect("feasible");
+        assert!(plan.notes.is_empty(), "{:?}", plan.notes);
+        let mut uses: HashMap<&str, usize> = HashMap::new();
+        for meal in plan.days.iter().flat_map(|d| &d.meals) {
+            *uses.entry(meal.option.id.as_str()).or_default() += 1;
+        }
+        assert!(uses.values().all(|&n| n <= 3), "{uses:?}");
+        for day in &plan.days {
+            let ids: std::collections::HashSet<&str> =
+                day.meals.iter().map(|m| m.option.id.as_str()).collect();
+            assert_eq!(ids.len(), 3, "repeat within day {}", day.day);
+        }
     }
 
     #[test]

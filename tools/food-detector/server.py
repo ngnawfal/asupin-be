@@ -23,7 +23,11 @@ EMBEDDINGS_PATH = MODELS_DIR / "text_embeddings.npz"
 # Calibrated SigLIP2 cosine similarity thresholds (tunable via env).
 MIN_FOOD_SIM = float(os.environ.get("DETECTOR_MIN_FOOD_SIM", "0.065"))
 MIN_SECONDARY_SIM = float(os.environ.get("DETECTOR_MIN_SECONDARY_SIM", "0.095"))
-NEG_MARGIN = float(os.environ.get("DETECTOR_NEG_MARGIN", "0.003"))
+# A dish must beat the best "not food" prompt by at least this much. Slightly negative because the scoring
+# calibration in text_embeddings.npz (see tune.py) lowers the score of generic "hub" labels; measured on 183
+# food photos + 16 non-food photos this keeps empty answers on food and false detections on non-food equal to the
+# previous setting (6.0% / 37.5%) while raising top-1 from 29.0% to 32.8%.
+NEG_MARGIN = float(os.environ.get("DETECTOR_NEG_MARGIN", "-0.003"))
 SECONDARY_MARGIN = float(os.environ.get("DETECTOR_SECONDARY_MARGIN", "0.028"))
 SIBLING_MARGIN = float(os.environ.get("DETECTOR_SIBLING_MARGIN", "0.055"))
 MAX_ITEMS = int(os.environ.get("DETECTOR_MAX_ITEMS", "4"))

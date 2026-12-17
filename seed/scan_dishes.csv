@@ -164,3 +164,4 @@ Hotdog,,hotdog,130,244,10.0,24.0,12.0,contains_egg;contains_milk;high_saturated_
 Kebab,,kebab_turki,180,205,11.0,20.0,9.0,contains_milk;high_sodium;refined_carb;spicy
 Roti bakar,,roti_bakar,100,286,7.0,42.0,10.0,contains_milk;high_sugar;refined_carb
 Donat,,donat,60,344,5.0,45.0,16.0,contains_egg;contains_milk;fried;high_sugar;refined_carb
+Mie pedas pangsit,,mie_pedas,300,202,5.5,27.0,8.0,contains_egg;fried;high_sodium;refined_carb;spicy

@@ -97,6 +97,14 @@ DISH_PROMPTS: dict[str, list[str]] = {
         "a photo of Indonesian mie goreng fried noodles",
         "dark brown stir-fried yellow noodles with egg, cabbage, tomato and fried shallots",
         "a plate of glossy kecap manis fried noodles with a fried egg",
+        "a plate of fried noodles served with kerupuk crackers, cucumber slices and chicken satay",
+        "a bowl of Indonesian fried instant noodles topped with a fried egg and green vegetables",
+        "tangle of golden brown stir-fried noodles with chili, carrot strips and sliced tomato",
+    ],
+    "mie_pedas": [
+        "a photo of spicy Indonesian fried noodles with red chili sauce and crispy fried wontons",
+        "stir-fried yellow noodles coated in red chili sauce topped with minced chicken and fried dumplings",
+        "a plate of mie pedas with pangsit goreng and green onion",
     ],
     "kwetiau_goreng": [
         "a photo of Indonesian kwetiau goreng fried flat rice noodles",
@@ -846,6 +854,7 @@ DISH_GROUPS: dict[str, str] = {
     "bubur_manado": "rice_dish",
     "gudeg": "curry_santan",
     "mie_goreng": "noodle",
+    "mie_pedas": "noodle",
     "kwetiau_goreng": "noodle",
     "kwetiau_siram": "noodle",
     "mie_pangsit": "noodle",
@@ -991,4 +1000,22 @@ DISH_GROUPS: dict[str, str] = {
     "kebab_turki": "fast_food",
     "roti_bakar": "bread",
     "donat": "bread",
+}
+
+# Better prompts for labels generated elsewhere (TKPI tier). Replaces the auto-made prompt.
+PROMPT_OVERRIDES: dict[str, list[str]] = {
+    "tkpi_mie_ayam": [
+        "a photo of Indonesian mie ayam",
+        "a bowl of yellow noodles topped with seasoned minced chicken and green bok choy",
+        "mie ayam with meatballs and wonton in a white bowl, small bowls of chili sauce and clear broth on the side",
+    ],
+}
+
+# Popularity prior added to a label's score. Several noodle dishes look almost identical to the model
+# (score gaps around 0.002), so a close call should go to the dish students photograph most. Kept small:
+# it only decides near-ties and never overrides a clear visual match.
+LABEL_PRIOR: dict[str, float] = {
+    "mie_goreng": 0.012,
+    "tkpi_mie_ayam": 0.010,
+    "mie_aceh": -0.005,
 }

@@ -128,9 +128,13 @@ def main() -> None:
 
     prompts: dict[str, list[str]] = dict(FOOD_PROMPTS)
     groups: dict[str, str] = {}
+    overrides: dict[str, list[str]] = {}
+    priors: dict[str, float] = {}
     try:
-        from dish_prompts import DISH_GROUPS, DISH_PROMPTS
+        from dish_prompts import DISH_GROUPS, DISH_PROMPTS, LABEL_PRIOR, PROMPT_OVERRIDES
 
+        overrides.update(PROMPT_OVERRIDES)
+        priors.update(LABEL_PRIOR)
         clash = set(DISH_PROMPTS) & set(prompts)
         if clash:
             raise SystemExit(f"labels in both labels.py and dish_prompts.py: {sorted(clash)}")
@@ -171,6 +175,14 @@ def main() -> None:
             for name, label, _ in tkpi:
                 w.writerow([name, label])
 
+    for label, p in overrides.items():
+        if label not in prompts:
+            raise SystemExit(f"PROMPT_OVERRIDES names an unknown label: {label}")
+        prompts[label] = p
+    unknown = sorted(set(priors) - set(prompts))
+    if unknown:
+        raise SystemExit(f"LABEL_PRIOR names unknown labels: {unknown}")
+
     tokenizer = Tokenizer.from_file(str(args.models_dir / "tokenizer.json"))
     sess = ort.InferenceSession(
         str(args.models_dir / "text_model_quantized.onnx"), providers=["CPUExecutionProvider"]
@@ -183,7 +195,10 @@ def main() -> None:
         embs.append((mean / max(float(np.linalg.norm(mean)), 1e-8)).astype(np.float32))
     neg = encode_texts(tokenizer, sess, NEGATIVE_PROMPTS)
     group_names = np.array([groups.get(l, "") for l in labels])
-    bias = np.array([INGREDIENT_BIAS if l in ingredient_labels else 0.0 for l in labels], dtype=np.float32)
+    bias = np.array(
+        [(INGREDIENT_BIAS if l in ingredient_labels else 0.0) + priors.get(l, 0.0) for l in labels],
+        dtype=np.float32,
+    )
     np.savez(
         args.out,
         food_labels=np.array(labels),

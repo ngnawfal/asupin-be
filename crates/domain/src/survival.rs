@@ -26,6 +26,8 @@
 //!   most once overall), then each option at most twice, then no limit. The
 //!   first tier that is feasible wins, so a plan only repeats a dish when the
 //!   budget and the available options force it.
+//! * while variety is enforced (the first two tiers) one main-ingredient family (telur, ayam, tempe,
+//!   ...) may fill at most one meal per day on average, so a plan is not eggs all week.
 //! * if even the last tier is infeasible, the calorie floor is lowered
 //!   `0.8·TDEE → 0.7·TDEE → BMR` (never below BMR) and the tiers are retried.
 
@@ -111,6 +113,43 @@ pub struct SurvivalOption {
     pub fat_g: f32,
     /// Slots where this option may be used.
     pub slots: Vec<MealSlot>,
+    /// Main-ingredient family (see [`main_ingredient`]); `None` = not capped.
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+/// Main-ingredient family of a dish, from the words of its title (first match wins).
+///
+/// Used to keep a plan from being built around one protein, for example five egg dishes out of
+/// nine meals. Unrecognised titles return `None` and are never capped.
+pub fn main_ingredient(title: &str) -> Option<&'static str> {
+    const FAMILIES: [(&str, &[&str]); 10] = [
+        ("telur", &["telur"]),
+        ("ayam", &["ayam"]),
+        ("daging", &["kornet", "sapi", "daging", "rendang", "bakso"]),
+        (
+            "ikan",
+            &[
+                "ikan", "lele", "nila", "tongkol", "teri", "sarden", "tuna", "udang", "cumi",
+                "bandeng",
+            ],
+        ),
+        ("tempe", &["tempe"]),
+        ("tahu", &["tahu"]),
+        ("kacang", &["kacang"]),
+        ("mie", &["mie", "bakmi", "bihun", "kwetiau"]),
+        ("oat", &["oat", "oatmeal"]),
+        ("umbi", &["singkong", "ubi", "kentang"]),
+    ];
+    let lower = title.to_lowercase();
+    let words: Vec<&str> = lower
+        .split(|c: char| !c.is_alphabetic())
+        .filter(|w| !w.is_empty())
+        .collect();
+    FAMILIES
+        .iter()
+        .find(|(_, keys)| keys.iter().any(|k| words.contains(k)))
+        .map(|(family, _)| *family)
 }
 
 /// Solver input. `options` must already be filtered by the Medical Guard and
@@ -416,6 +455,25 @@ fn solve_model(
             }
             model.add_constraint(sum.leq(max_uses as f64));
         }
+
+        // One main-ingredient family fills at most `days` meals (one per day on average).
+        let mut by_family: HashMap<&str, Vec<Variable>> = HashMap::new();
+        for day_vars in &vars {
+            for (s, slot_vars) in day_vars.iter().enumerate() {
+                for (var, cand) in slot_vars.iter().zip(&candidates[s]) {
+                    if let Some(family) = input.options[cand.option].group.as_deref() {
+                        by_family.entry(family).or_default().push(*var);
+                    }
+                }
+            }
+        }
+        for group in by_family.into_values().filter(|g| g.len() > days) {
+            let mut sum = Expression::with_capacity(group.len());
+            for var in group {
+                sum.add_mul(1.0, var);
+            }
+            model.add_constraint(sum.leq(days as f64));
+        }
     }
 
     // Every solver failure (infeasible, or an internal limit on a degenerate
@@ -595,6 +653,7 @@ mod tests {
             carbs_g: kcal as f32 * 0.1,
             fat_g: kcal as f32 * 0.03,
             slots: slots.to_vec(),
+            group: None,
         }
     }
 
@@ -838,6 +897,55 @@ mod tests {
             .collect();
         assert_eq!(ids.len(), 6, "all six meals must be different options");
         assert!(plan.notes.is_empty());
+    }
+
+    #[test]
+    fn main_ingredient_reads_the_family_from_the_title() {
+        assert_eq!(main_ingredient("Nasi Orek Tempe Telur"), Some("telur"));
+        assert_eq!(main_ingredient("Nasi Ayam Suwir Kecap"), Some("ayam"));
+        assert_eq!(main_ingredient("Nasi Tumis Tahu Kecap"), Some("tahu"));
+        assert_eq!(main_ingredient("Nasi Teri Tumis Bawang"), Some("ikan"));
+        assert_eq!(main_ingredient("Nasi Kornet Telur"), Some("telur"));
+        assert_eq!(main_ingredient("Nasi Kornet"), Some("daging"));
+        // whole words only: "materi" must not read as "teri"
+        assert_eq!(main_ingredient("Materi Kuliah"), None);
+        assert_eq!(main_ingredient("Gado-gado"), None);
+    }
+
+    #[test]
+    fn one_ingredient_family_cannot_fill_the_plan() {
+        // Six excellent egg dishes against six slightly weaker dishes of other families.
+        let mut options: Vec<SurvivalOption> = (0..6)
+            .map(|i| {
+                let mut o = option(&format!("telur{i}"), 5_000, 800, 40.0, &SLOTS);
+                o.group = Some("telur".into());
+                o
+            })
+            .collect();
+        for (i, family) in ["ayam", "tempe", "tahu", "ikan", "kacang", "mie"]
+            .into_iter()
+            .enumerate()
+        {
+            let mut o = option(&format!("lain{i}"), 6_000, 700, 30.0, &SLOTS);
+            o.group = Some(family.into());
+            options.push(o);
+        }
+        let input = SurvivalInput {
+            remaining_budget_idr: 200_000,
+            days: 2,
+            bmr_kcal: 1500.0,
+            tdee_kcal: 2000.0,
+            weight_kg: 60.0,
+            options,
+        };
+        let plan = solve(&input).expect("feasible");
+        let eggs = plan
+            .days
+            .iter()
+            .flat_map(|d| &d.meals)
+            .filter(|m| m.option.id.starts_with("telur"))
+            .count();
+        assert!(eggs <= 2, "{eggs} egg meals in a 2-day plan");
     }
 
     #[test]

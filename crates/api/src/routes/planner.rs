@@ -235,6 +235,7 @@ async fn create_plan(
             carbs_g: c.carbs_g,
             fat_g: c.fat_g,
             slots: vec![MealSlot::Pagi, MealSlot::Siang, MealSlot::Malam],
+            group: survival::main_ingredient(&c.menu_name).map(str::to_owned),
         })
         .collect();
     let mut options = prune_menu_options(raw_menus);
@@ -272,6 +273,7 @@ async fn create_plan(
             })
             .unwrap_or_default();
         recipe_info.insert(r.id.to_string(), (steps, r.needs_rice_cooker));
+        let group = survival::main_ingredient(&r.title).map(str::to_owned);
         options.push(SurvivalOption {
             id: r.id.to_string(),
             kind: OptionKind::Recipe,
@@ -282,6 +284,7 @@ async fn create_plan(
             carbs_g: r.carbs_g,
             fat_g: r.fat_g,
             slots,
+            group,
         });
     }
 

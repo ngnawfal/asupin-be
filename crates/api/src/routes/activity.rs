@@ -515,8 +515,9 @@ pub struct RouteCoord {
 #[derive(Debug, Deserialize, Validate, ToSchema)]
 pub struct RouteSnapRequest {
     pub waypoints: Vec<RouteCoord>,
-    /// `"foot"` | `"bike"` (defaults to `"foot"`).
-    pub profile: Option<String>,
+    /// `"foot"` | `"bike"` (defaults to `"foot"`). Not called `profile`: the production WAF
+    /// (ModSecurity CRS) rejects any JSON body carrying that key with a 403.
+    pub mode: Option<String>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -611,7 +612,7 @@ fn route_row_to_dto(r: ActivityRouteRow) -> ActivityRouteDto {
     }
 }
 
-/// Snaps user-placed map waypoints onto real streets/footpaths via OSRM public routing (with
+/// Snaps user-placed map waypoints onto real streets/footpaths via FOSSGIS OSRM routing (with
 /// automatic straight-line fallback when the external router is slow or unreachable).
 #[utoipa::path(
     post, path = "/activity/route-snap", tag = "activity", security(("bearer" = [])),
@@ -642,9 +643,13 @@ async fn snap_route(
         }
     }
 
-    let profile = match req.profile.as_deref() {
-        Some("bike") | Some("cycle") | Some("cycling") => "bike",
-        _ => "foot",
+    // The public router.project-osrm.org demo only has the *car* network whatever profile is in the
+    // URL, so it never finds footpaths or mountain trails. FOSSGIS runs real foot and bike
+    // profiles on OSM data (paths, tracks and steps included); their URL segment is always
+    // "driving" because each instance serves a single profile.
+    let instance = match req.mode.as_deref() {
+        Some("bike") | Some("cycle") | Some("cycling") => "routed-bike",
+        _ => "routed-foot",
     };
 
     let coords_param = clean
@@ -653,7 +658,7 @@ async fn snap_route(
         .collect::<Vec<_>>()
         .join(";");
     let url = format!(
-        "https://router.project-osrm.org/route/v1/{profile}/{coords_param}?overview=full&geometries=geojson"
+        "https://routing.openstreetmap.de/{instance}/route/v1/driving/{coords_param}?overview=full&geometries=geojson"
     );
 
     #[derive(Deserialize)]
@@ -674,7 +679,7 @@ async fn snap_route(
         .http
         .get(&url)
         .header("User-Agent", "asupin-api/0.1")
-        .timeout(Duration::from_secs(6))
+        .timeout(Duration::from_secs(10))
         .send()
         .await;
 

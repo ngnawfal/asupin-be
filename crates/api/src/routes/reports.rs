@@ -52,6 +52,8 @@ pub struct WeeklyReport {
     pub avg_calories_pct_of_target: i32,
     pub total_spent_idr: i64,
     pub weekly_budget_idr: i64,
+    /// True while the budget is the Rp30.000 default the user never chose.
+    pub budget_is_default: bool,
     pub total_burned_calories: i64,
     pub total_distance_km: f32,
     pub total_activity_sessions: i64,
@@ -211,6 +213,7 @@ async fn weekly(
             .round() as i32,
         total_spent_idr: s.total_spent_idr,
         weekly_budget_idr: weekly_budget,
+        budget_is_default: !p.daily_budget_set,
         total_burned_calories,
         total_distance_km: r1((total_distance_m / 1000.0) as f32),
         total_activity_sessions,

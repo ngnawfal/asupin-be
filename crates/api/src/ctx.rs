@@ -101,6 +101,7 @@ pub fn build_profile_write(
             activity,
             goal,
             daily_budget_idr,
+            budget_set: false,
             other_conditions_note,
             age,
             targets,

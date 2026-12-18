@@ -105,6 +105,8 @@ pub struct ProfileData {
     pub body: BodyDto,
     pub goal: Goal,
     pub daily_budget_idr: i64,
+    /// False while the budget is the Rp30.000 default the user never chose.
+    pub daily_budget_set: bool,
     pub other_conditions_note: Option<String>,
     pub consent_training: bool,
     pub medical_conditions: Vec<String>,
@@ -222,6 +224,7 @@ async fn profile_data(
         },
         goal: p.goal,
         daily_budget_idr: p.daily_budget_idr,
+        daily_budget_set: p.daily_budget_set,
         other_conditions_note: p.other_conditions_note.clone(),
         consent_training: user.consent_training,
         nutrition_targets: NutritionTargetsDto::from(p),
@@ -275,7 +278,7 @@ async fn nutri_setup(
             .as_ref()
             .and_then(|p| p.other_conditions_note.clone()),
     };
-    let (write, notice) = build_profile_write(
+    let (mut write, notice) = build_profile_write(
         req.height_cm,
         req.weight_kg,
         req.birth_date,
@@ -288,6 +291,7 @@ async fn nutri_setup(
         note,
         today,
     )?;
+    write.budget_set = req.daily_budget_idr.is_some();
     let cur = if conditions.is_some() != allergies.is_some() {
         Some(db::profile::get_medical(&state.db, user.id).await?)
     } else {
@@ -351,7 +355,7 @@ async fn patch_profile(
         None => p.other_conditions_note.clone(),
     };
     let weight = req.weight_kg.unwrap_or(f64::from(p.weight_kg));
-    let (write, notice) = build_profile_write(
+    let (mut write, notice) = build_profile_write(
         req.height_cm.unwrap_or(f64::from(p.height_cm)),
         weight,
         req.birth_date.unwrap_or(p.birth_date),
@@ -362,6 +366,7 @@ async fn patch_profile(
         note,
         uctx.local_today(),
     )?;
+    write.budget_set = req.daily_budget_idr.is_some();
     let mut tx = state.db.begin().await?;
     db::profile::upsert_profile(&mut *tx, user.id, &write).await?;
     if (f64::from(p.weight_kg) - weight).abs() > 0.05 {

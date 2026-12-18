@@ -19,10 +19,14 @@ pub struct LogRow {
     pub protein_g: f32,
     pub carbs_g: f32,
     pub fat_g: f32,
+    /// `pagi` | `siang` | `malam` when the user chose it; `None` = derive from the clock.
+    pub meal_slot: Option<String>,
+    /// `berat` | `camilan` when the user chose it; `None` = derive from calories.
+    pub meal_kind: Option<String>,
 }
 
 const LOG_COLS: &str = "id, eaten_at, local_date, source::text AS source, menu_id, scan_id,
-    recommendation_id, title, price_idr, calories, protein_g, carbs_g, fat_g";
+    recommendation_id, title, price_idr, calories, protein_g, carbs_g, fat_g, meal_slot, meal_kind";
 
 pub struct NewLog {
     pub id: Uuid,
@@ -39,13 +43,15 @@ pub struct NewLog {
     pub protein_g: f32,
     pub carbs_g: f32,
     pub fat_g: f32,
+    pub meal_slot: Option<String>,
+    pub meal_kind: Option<String>,
 }
 
 pub async fn insert_log<'e>(db: impl PgExecutor<'e>, l: &NewLog) -> Result<LogRow, sqlx::Error> {
     sqlx::query_as(&format!(
         "INSERT INTO food_logs (id, user_id, eaten_at, local_date, source, menu_id, scan_id,
-            recommendation_id, title, price_idr, calories, protein_g, carbs_g, fat_g)
-         VALUES ($1,$2,$3,$4,$5::log_source,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+            recommendation_id, title, price_idr, calories, protein_g, carbs_g, fat_g, meal_slot, meal_kind)
+         VALUES ($1,$2,$3,$4,$5::log_source,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
          RETURNING {LOG_COLS}"
     ))
     .bind(l.id)
@@ -62,6 +68,8 @@ pub async fn insert_log<'e>(db: impl PgExecutor<'e>, l: &NewLog) -> Result<LogRo
     .bind(l.protein_g)
     .bind(l.carbs_g)
     .bind(l.fat_g)
+    .bind(&l.meal_slot)
+    .bind(&l.meal_kind)
     .fetch_one(db)
     .await
 }
@@ -102,6 +110,9 @@ pub struct LogPatch {
     pub carbs_g: Option<f32>,
     pub fat_g: Option<f32>,
     pub eaten_at: Option<(DateTime<Utc>, NaiveDate)>,
+    /// `None` = leave as is; `Some(None)` = back to automatic; `Some(Some(v))` = set.
+    pub meal_slot: Option<Option<String>>,
+    pub meal_kind: Option<Option<String>>,
 }
 
 pub async fn patch_log<'e>(
@@ -115,7 +126,9 @@ pub async fn patch_log<'e>(
             title = COALESCE($3, title), price_idr = COALESCE($4, price_idr),
             calories = COALESCE($5, calories), protein_g = COALESCE($6, protein_g),
             carbs_g = COALESCE($7, carbs_g), fat_g = COALESCE($8, fat_g),
-            eaten_at = COALESCE($9, eaten_at), local_date = COALESCE($10, local_date)
+            eaten_at = COALESCE($9, eaten_at), local_date = COALESCE($10, local_date),
+            meal_slot = CASE WHEN $11 THEN $12 ELSE meal_slot END,
+            meal_kind = CASE WHEN $13 THEN $14 ELSE meal_kind END
          WHERE id = $1 AND user_id = $2 RETURNING {LOG_COLS}"
     ))
     .bind(id)
@@ -128,6 +141,10 @@ pub async fn patch_log<'e>(
     .bind(p.fat_g)
     .bind(p.eaten_at.map(|e| e.0))
     .bind(p.eaten_at.map(|e| e.1))
+    .bind(p.meal_slot.is_some())
+    .bind(p.meal_slot.clone().flatten())
+    .bind(p.meal_kind.is_some())
+    .bind(p.meal_kind.clone().flatten())
     .fetch_optional(db)
     .await
 }

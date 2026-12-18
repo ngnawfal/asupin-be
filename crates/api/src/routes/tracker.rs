@@ -48,6 +48,46 @@ impl LogSource {
     }
 }
 
+/// Waktu makan chosen by the user. `auto` means "derive from the clock".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum MealSlotPick {
+    Auto,
+    Pagi,
+    Siang,
+    Malam,
+}
+
+impl MealSlotPick {
+    fn stored(self) -> Option<String> {
+        match self {
+            MealSlotPick::Auto => None,
+            MealSlotPick::Pagi => Some("pagi".into()),
+            MealSlotPick::Siang => Some("siang".into()),
+            MealSlotPick::Malam => Some("malam".into()),
+        }
+    }
+}
+
+/// Jenis makanan chosen by the user. `auto` means "derive from calories".
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum MealKindPick {
+    Auto,
+    Berat,
+    Camilan,
+}
+
+impl MealKindPick {
+    fn stored(self) -> Option<String> {
+        match self {
+            MealKindPick::Auto => None,
+            MealKindPick::Berat => Some("berat".into()),
+            MealKindPick::Camilan => Some("camilan".into()),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, ToSchema)]
 pub struct NutritionInput {
     pub calories: i32,
@@ -75,6 +115,10 @@ pub struct CreateLogRequest {
     pub portion_multiplier: Option<f32>,
     /// RFC 3339; defaults to now.
     pub eaten_at: Option<DateTime<Utc>>,
+    /// Waktu makan; omitted or `auto` = derived from `eaten_at`.
+    pub meal_slot: Option<MealSlotPick>,
+    /// Jenis makanan; omitted or `auto` = derived from calories.
+    pub meal_kind: Option<MealKindPick>,
 }
 
 #[derive(Debug, Deserialize, Validate, ToSchema)]
@@ -84,6 +128,10 @@ pub struct PatchLogRequest {
     pub price_idr: Option<i64>,
     pub nutrition: Option<NutritionInput>,
     pub eaten_at: Option<DateTime<Utc>>,
+    /// Omitted = unchanged; `auto` = back to derived from the clock.
+    pub meal_slot: Option<MealSlotPick>,
+    /// Omitted = unchanged; `auto` = back to derived from calories.
+    pub meal_kind: Option<MealKindPick>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -103,6 +151,10 @@ pub struct LogDto {
     pub title: String,
     pub price_idr: i64,
     pub nutrition: NutritionDto,
+    /// `pagi` | `siang` | `malam` when chosen by the user; `null` = automatic.
+    pub meal_slot: Option<String>,
+    /// `berat` | `camilan` when chosen by the user; `null` = automatic.
+    pub meal_kind: Option<String>,
 }
 
 impl From<db::tracker::LogRow> for LogDto {
@@ -117,6 +169,8 @@ impl From<db::tracker::LogRow> for LogDto {
             title: l.title,
             price_idr: l.price_idr,
             nutrition: NutritionDto::new(l.calories, l.protein_g, l.carbs_g, l.fat_g),
+            meal_slot: l.meal_slot,
+            meal_kind: l.meal_kind,
         }
     }
 }
@@ -283,6 +337,8 @@ async fn create_log(
             protein_g: protein,
             carbs_g: carbs,
             fat_g: fat,
+            meal_slot: req.meal_slot.and_then(MealSlotPick::stored),
+            meal_kind: req.meal_kind.and_then(MealKindPick::stored),
         },
     )
     .await
@@ -370,6 +426,8 @@ async fn patch_log(
         eaten_at: req
             .eaten_at
             .map(|e| (e, e.with_timezone(&uctx.tz).date_naive())),
+        meal_slot: req.meal_slot.map(MealSlotPick::stored),
+        meal_kind: req.meal_kind.map(MealKindPick::stored),
     };
     let log = db::tracker::patch_log(&state.db, user.id, id, &patch)
         .await?

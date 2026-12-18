@@ -239,6 +239,8 @@ async fn confirm_scan(
             protein_g: protein,
             carbs_g: carbs,
             fat_g: fat,
+            meal_slot: None,
+            meal_kind: None,
         },
     )
     .await?;

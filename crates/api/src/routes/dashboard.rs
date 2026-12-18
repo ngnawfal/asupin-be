@@ -43,6 +43,8 @@ pub struct MacroTotals {
 #[derive(Debug, Serialize, ToSchema)]
 pub struct BudgetDto {
     pub daily_budget_idr: i64,
+    /// True while the budget is the Rp30.000 default the user never chose.
+    pub is_default: bool,
     pub spent_today_idr: i64,
     pub remaining_today_idr: i64,
     pub weekly_budget_idr: i64,
@@ -185,6 +187,7 @@ async fn summary(
         exercise_recommendation,
         budget: BudgetDto {
             daily_budget_idr: p.daily_budget_idr,
+            is_default: !p.daily_budget_set,
             spent_today_idr: t.spent_idr,
             remaining_today_idr: remaining_today,
             weekly_budget_idr: weekly_budget,

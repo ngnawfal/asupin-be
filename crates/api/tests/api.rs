@@ -2950,3 +2950,102 @@ async fn food_search_finds_dishes_before_raw_ingredients_and_applies_guard(pool:
         StatusCode::UNAUTHORIZED
     );
 }
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn meal_slot_and_kind_are_chosen_separately_and_reset_to_auto(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("slot@x.co").await;
+    let nutrition = json!({"calories": 420, "protein_g": 20, "carbs_g": 50, "fat_g": 12});
+
+    // Nothing chosen: both stay null so the client derives them.
+    let (st, v) = c
+        .post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "Nasi ayam", "nutrition": nutrition}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert!(v["data"]["log"]["meal_slot"].is_null());
+    assert!(v["data"]["log"]["meal_kind"].is_null());
+
+    // A snack eaten at lunchtime: the slot and the kind are independent.
+    let (st, v) = c
+        .post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "Pisang goreng", "nutrition": nutrition,
+                   "meal_slot": "siang", "meal_kind": "camilan"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert_eq!(v["data"]["log"]["meal_slot"], "siang");
+    assert_eq!(v["data"]["log"]["meal_kind"], "camilan");
+    let id = v["data"]["log"]["id"].as_str().unwrap().to_string();
+
+    // `auto` on create means "derive", same as omitting it.
+    let (st, v) = c
+        .post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "Soto", "nutrition": nutrition,
+                   "meal_slot": "auto", "meal_kind": "auto"}),
+        )
+        .await;
+    assert_eq!(st, StatusCode::CREATED, "{v}");
+    assert!(v["data"]["log"]["meal_slot"].is_null());
+
+    // Patch: omitted = unchanged, `auto` = back to derived, a value = set.
+    let url = format!("/api/v1/tracker/logs/{id}");
+    let (st, v) = c
+        .call(Method::PATCH, &url, Some(&tok), Some(json!({"title": "Pisang goreng 2"})))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["log"]["meal_slot"], "siang");
+    assert_eq!(v["data"]["log"]["meal_kind"], "camilan");
+    let (st, v) = c
+        .call(Method::PATCH, &url, Some(&tok), Some(json!({"meal_slot": "auto", "meal_kind": "berat"})))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert!(v["data"]["log"]["meal_slot"].is_null());
+    assert_eq!(v["data"]["log"]["meal_kind"], "berat");
+
+    // Unknown values are refused.
+    let (st, _) = c
+        .post(
+            "/api/v1/tracker/log",
+            &tok,
+            json!({"source": "manual", "title": "X", "nutrition": nutrition, "meal_slot": "subuh"}),
+        )
+        .await;
+    assert!(st.is_client_error());
+}
+
+#[sqlx::test(migrations = "../../migrations")]
+async fn budget_stays_marked_default_until_the_user_sets_it(pool: PgPool) {
+    let c = Client::new(pool).await;
+    let (tok, _, _) = c.register("budget@x.co").await;
+
+    // Registration never asks for a budget: it is the Rp30.000 default and is reported as such.
+    let (_, v) = c.get("/api/v1/dashboard/summary", &tok).await;
+    assert_eq!(v["data"]["budget"]["daily_budget_idr"], 30000);
+    assert_eq!(v["data"]["budget"]["is_default"], true);
+    let (_, v) = c.get("/api/v1/profile", &tok).await;
+    assert_eq!(v["data"]["daily_budget_set"], false);
+
+    // Saving other profile fields does not turn the default into a chosen budget.
+    let (st, v) = c
+        .call(Method::PATCH, "/api/v1/profile", Some(&tok), Some(json!({"weight_kg": 66})))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["daily_budget_set"], false);
+
+    // Choosing one does, even when it equals the default.
+    let (st, v) = c
+        .call(Method::PATCH, "/api/v1/profile", Some(&tok), Some(json!({"daily_budget_idr": 30000})))
+        .await;
+    assert_eq!(st, StatusCode::OK, "{v}");
+    assert_eq!(v["data"]["daily_budget_set"], true);
+    let (_, v) = c.get("/api/v1/dashboard/summary", &tok).await;
+    assert_eq!(v["data"]["budget"]["is_default"], false);
+}

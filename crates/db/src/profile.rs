@@ -18,6 +18,8 @@ pub struct Profile {
     pub activity: Activity,
     pub goal: Goal,
     pub daily_budget_idr: i64,
+    /// False while the budget is still the Rp30.000 default the user never chose.
+    pub daily_budget_set: bool,
     pub other_conditions_note: Option<String>,
     pub computed_age: i16,
     pub bmr_kcal: i32,
@@ -39,6 +41,7 @@ struct ProfileRow {
     activity_level: String,
     goal: String,
     daily_budget_idr: i64,
+    daily_budget_set: bool,
     other_conditions_note: Option<String>,
     computed_age: i16,
     bmr_kcal: i32,
@@ -63,6 +66,7 @@ impl TryFrom<ProfileRow> for Profile {
             activity: r.activity_level.parse().map_err(dec)?,
             goal: r.goal.parse().map_err(dec)?,
             daily_budget_idr: r.daily_budget_idr,
+            daily_budget_set: r.daily_budget_set,
             other_conditions_note: r.other_conditions_note,
             computed_age: r.computed_age,
             bmr_kcal: r.bmr_kcal,
@@ -77,7 +81,7 @@ impl TryFrom<ProfileRow> for Profile {
 }
 
 const PROFILE_COLS: &str = "user_id, height_cm, weight_kg, birth_date, gender::text AS gender,
-    activity_level::text AS activity_level, goal::text AS goal, daily_budget_idr,
+    activity_level::text AS activity_level, goal::text AS goal, daily_budget_idr, daily_budget_set,
     other_conditions_note, computed_age, bmr_kcal, tdee_kcal, target_kcal, target_carbs_g,
     target_protein_g, target_fat_g, updated_at";
 
@@ -104,6 +108,8 @@ pub struct ProfileWrite {
     pub activity: Activity,
     pub goal: Goal,
     pub daily_budget_idr: i64,
+    /// True when the user chose the budget; never flips back to false on an update.
+    pub budget_set: bool,
     pub other_conditions_note: Option<String>,
     /// Age the targets were computed for.
     pub age: u8,
@@ -119,13 +125,14 @@ pub async fn upsert_profile<'e>(
         "INSERT INTO nutri_profiles
            (user_id, height_cm, weight_kg, birth_date, gender, activity_level, goal,
             daily_budget_idr, other_conditions_note, computed_age, bmr_kcal, tdee_kcal,
-            target_kcal, target_carbs_g, target_protein_g, target_fat_g, updated_at)
-         VALUES ($1,$2,$3,$4,$5::gender,$6::activity_level,$7::goal,$8,$9,$10,$11,$12,$13,$14,$15,$16, now())
+            target_kcal, target_carbs_g, target_protein_g, target_fat_g, daily_budget_set, updated_at)
+         VALUES ($1,$2,$3,$4,$5::gender,$6::activity_level,$7::goal,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17, now())
          ON CONFLICT (user_id) DO UPDATE SET
            height_cm = EXCLUDED.height_cm, weight_kg = EXCLUDED.weight_kg,
            birth_date = EXCLUDED.birth_date, gender = EXCLUDED.gender,
            activity_level = EXCLUDED.activity_level, goal = EXCLUDED.goal,
            daily_budget_idr = EXCLUDED.daily_budget_idr,
+           daily_budget_set = nutri_profiles.daily_budget_set OR EXCLUDED.daily_budget_set,
            other_conditions_note = EXCLUDED.other_conditions_note,
            computed_age = EXCLUDED.computed_age, bmr_kcal = EXCLUDED.bmr_kcal,
            tdee_kcal = EXCLUDED.tdee_kcal, target_kcal = EXCLUDED.target_kcal,
@@ -148,6 +155,7 @@ pub async fn upsert_profile<'e>(
     .bind(p.targets.carbs_g.round() as i32)
     .bind(p.targets.protein_g.round() as i32)
     .bind(p.targets.fat_g.round() as i32)
+    .bind(p.budget_set)
     .execute(db)
     .await
     .map(|_| ())
